@@ -29,11 +29,17 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
   const canViewCash = ['cashManagement', 'dailyOpeningCreate', 'dailyOpeningEdit', 'dailyClosingCreate', 'dailyClosingEdit', 'dailyHistory'].some((action) => canDaily(action))
   const [year, month, day] = date.split('-').map(Number)
   const monthEndDate = Number.isInteger(day) && day === new Date(year, month, 0).getDate()
-  const monthlyAudit = [...(database.stockAudits || [])].reverse().find((audit) => audit.period === 'monthly' && audit.periodKey === date.slice(0, 7) && audit.date === date)
+  const monthlyAudit = [...(database.stockAudits || [])].reverse().find((audit) => audit.period === 'monthly' && audit.periodKey === date.slice(0, 7) && String(audit.date || '').slice(0, 7) === date.slice(0, 7))
   const auditedCounts = new Map((monthlyAudit?.items || []).map((item) => [item.productId, Number(item.countedAvailable)]))
-  const stockAuditDone = Boolean(monthlyAudit)
-    && auditedCounts.size === database.products.length
-    && database.products.every((product) => auditedCounts.get(product.id) === Number(product.stockQuantity || 0) - Number(product.reservedQuantity || 0))
+  const stockAuditMismatches = database.products.filter((product) => auditedCounts.get(product.id) !== Number(product.stockQuantity || 0) - Number(product.reservedQuantity || 0))
+  const stockAuditDone = Boolean(monthlyAudit) && auditedCounts.size === database.products.length && stockAuditMismatches.length === 0
+  const stockAuditMessage = !monthlyAudit
+    ? `No monthly stock review is saved for ${date.slice(0, 7)}.`
+    : auditedCounts.size !== database.products.length
+      ? 'The saved review does not include every current stock item.'
+      : stockAuditMismatches.length
+        ? `${stockAuditMismatches.length} stock item${stockAuditMismatches.length === 1 ? '' : 's'} changed after review${stockAuditMismatches.length <= 3 ? `: ${stockAuditMismatches.map((product) => product.article || product.code || product.name).join(', ')}` : ''}. Review stock again.`
+        : 'Monthly stock review complete.'
   const canSaveClosing = !monthEndDate || stockAuditDone
   const selectedTab = resolveDailyClosingTab(activeTab, openingRecord)
   useEffect(() => {
@@ -223,7 +229,7 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
       ) : selectedTab === 'closing' ? (
         <div id="daily-closing-panel" role="tabpanel" aria-labelledby="daily-closing-tab">
           {monthEndDate && <div className={`mb-5 p-4 rounded-xl border ${stockAuditDone ? 'border-[#cfe2c9] bg-[#f4f8f1]' : 'border-amber-300 bg-amber-50'}`}>
-            <p className="text-sm font-semibold text-[#173b32]">{stockAuditDone ? 'Monthly stock review complete.' : 'Review and update every stock item before saving this month-end closing. Stock changes after review require a new audit.'}</p>
+            <p className="text-sm font-semibold text-[#173b32]">{stockAuditDone ? stockAuditMessage : `${stockAuditMessage} Review and update stock before saving this month-end closing.`}</p>
             {!stockAuditDone && <button type="button" onClick={onReviewStock} className="mt-3 h-10 px-4 rounded-lg bg-[#155b4b] text-white text-sm font-semibold">Review and update stock</button>}
           </div>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
