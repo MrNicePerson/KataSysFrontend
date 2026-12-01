@@ -279,7 +279,7 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
           )
         })}
       </div>
-      {editingCheque && <EditChequeDialog cheque={editingCheque} onClose={() => setEditingCheque(null)} onSave={async (details) => { await onUpdateDetails?.(editingCheque.id, details); setEditingCheque(null) }} />}
+      {editingCheque && <EditChequeDialog cheque={editingCheque} onClose={() => setEditingCheque(null)} onSave={async (details) => { const saved = await onUpdateDetails?.(editingCheque.id, details); if (saved) setEditingCheque(null); return saved }} />}
       {settlementDraft && <div className="fixed inset-0 z-[1000] grid place-items-center bg-black/40 p-4"><form role="dialog" aria-modal="true" aria-labelledby="settle-cheque-title" onSubmit={settleOutsideCheque} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl">
         <div><h2 id="settle-cheque-title" className="text-xl font-bold text-[#173b32]">Record payment outside cheque</h2><p className="mt-1 text-sm text-[#718078]">{settlementDraft.cheque.party || (settlementDraft.cheque.direction === 'given' ? 'Supplier' : 'Customer')} · {settlementDraft.cheque.number || 'Cheque'} · Original amount {money(settlementDraft.cheque.amount)}. Already paid {money(settlementDraft.cheque.paidOutsideChequeAmount)}; remaining {money(Math.max(0, Number(settlementDraft.cheque.amount || 0) - Number(settlementDraft.cheque.paidOutsideChequeAmount || 0)))}.</p></div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -320,5 +320,21 @@ function EditChequeDialog({ cheque, onClose, onSave }) {
   const [dueDate, setDueDate] = useState(cheque.expectedClearanceDate || cheque.dueDate || '')
   const [notes, setNotes] = useState(cheque.notes || '')
   const [reason, setReason] = useState('')
-  return <div className="fixed inset-0 z-[1000] grid place-items-center bg-black/40 p-4"><form role="dialog" aria-modal="true" aria-labelledby="edit-cheque-title" onSubmit={(event) => { event.preventDefault(); onSave({ expectedClearanceDate: dueDate, notes, remarks: reason }) }} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 id="edit-cheque-title" className="text-lg font-bold">Edit cheque details</h2><button type="button" onClick={onClose} aria-label="Close">×</button></div><label className="block text-sm font-semibold">Expected clearance<DateDmyInput required value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" /></label><label className="block text-sm font-semibold">Notes<input value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" /></label>{dueDate !== (cheque.expectedClearanceDate || cheque.dueDate || '') && <label className="block text-sm font-semibold">Reason for rescheduling<input required value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" /></label>}<div className="flex justify-end gap-2"><button type="button" onClick={onClose} className="rounded-lg border px-4 py-2">Cancel</button><button type="submit" className="rounded-lg bg-[#155b4b] px-4 py-2 font-semibold text-white">Save</button></div></form></div>
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const submit = async (event) => {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError('')
+    try {
+      const saved = await onSave({ expectedClearanceDate: dueDate, notes, remarks: reason })
+      if (!saved) throw new Error('Cheque details could not be saved. Please retry.')
+    } catch (issue) {
+      setError(issue.message || 'Cheque details could not be saved.')
+    } finally {
+      setSaving(false)
+    }
+  }
+  return <div className="fixed inset-0 z-[1000] grid place-items-center bg-black/40 p-4"><form role="dialog" aria-modal="true" aria-labelledby="edit-cheque-title" onSubmit={submit} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl"><div className="flex justify-between"><h2 id="edit-cheque-title" className="text-lg font-bold">Edit cheque details</h2><button type="button" disabled={saving} onClick={onClose} aria-label="Close">×</button></div>{error && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}<label className="block text-sm font-semibold">Expected clearance<DateDmyInput required value={dueDate} onChange={(event) => setDueDate(event.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" /></label><label className="block text-sm font-semibold">Notes<input value={notes} onChange={(event) => setNotes(event.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" /></label>{dueDate !== (cheque.expectedClearanceDate || cheque.dueDate || '') && <label className="block text-sm font-semibold">Reason for rescheduling<input required value={reason} onChange={(event) => setReason(event.target.value)} className="mt-1 h-10 w-full rounded-lg border px-3" /></label>}<div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={onClose} className="rounded-lg border px-4 py-2 disabled:opacity-50">Cancel</button><button type="submit" disabled={saving} className="rounded-lg bg-[#155b4b] px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save'}</button></div></form></div>
 }
