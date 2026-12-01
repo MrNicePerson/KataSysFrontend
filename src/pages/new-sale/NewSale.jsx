@@ -1,4 +1,4 @@
-import { refreshCartStock } from '../../data/cartStock.js'
+import { cartStockProblemMessage, cartStockProblems, refreshCartStock } from '../../data/cartStock.js'
 import { validatePaymentPromises } from '../../data/paymentPromises.js'
 import { returnRefundAmount } from '../../data/inputValidation.js'
 import { useEffect, useRef, useState } from 'react'
@@ -371,7 +371,8 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       setSaleMessage('Review the updated stock prices and save again.')
       return
     }
-    if (currentStock.some((item) => !item.isReturn && !item.originalSaleId && (item.stockUnavailable || currentStock.filter((row) => row.productId === item.productId && !row.isReturn).reduce((sum, row) => sum + Number(row.quantity), 0) > item.availableQuantity))) { setSaleMessage('Some cart items no longer have enough available stock. Update the cart before saving.'); return }
+    const stockProblems = cartStockProblems(currentStock)
+    if (stockProblems.length) { setSaleMessage(cartStockProblemMessage(stockProblems)); return }
     const invalidChequeDate = ['#sale-cheque-date', '#sale-cheque-due-date'].map((selector) => saleRootRef.current?.querySelector(selector)).find((field) => field && !field.validity.valid)
     if (invalidChequeDate) { invalidChequeDate.reportValidity(); setSaleMessage('Enter cheque dates as a real day/month/year date.'); return }
     const paymentSummary = calculatePaymentSummary(bill.total, payments)

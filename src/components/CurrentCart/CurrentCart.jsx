@@ -1,6 +1,7 @@
 import { ChevronDown, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import OldItemReturn from './OldItemReturn.jsx'
+import { cartNeededByProduct } from '../../data/cartStock.js'
 
 export default function CurrentCart({ items, discount, discountInput, paymentPromises = [], onDiscountChange, onAddReturn, onAddOldReturn, suppliers = [], onReturnAdded, onRemoveItem, onUpdateItem, onSaveBill, onHoldBill, onClear, purchasedItems = [], saleSubtotal: saleSubtotalProp, returnTotal: returnTotalProp, refundType = 'cash', onRefundTypeChange, saving = false }) {
   const [oldReturnOpen, setOldReturnOpen] = useState(false)
@@ -8,6 +9,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
   const [returnError, setReturnError] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const saleItems = items.filter((item) => !item.isReturn && !item.returnQuantity)
+  const neededByProduct = cartNeededByProduct(items)
   const returnItems = items.filter((item) => item.isReturn || item.returnQuantity)
   const subtotal = Number(saleSubtotalProp ?? saleItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.price || 0) * (item.productType === 'tan' ? Number(item.metersPerTan || 0) : 1), 0))
   const returnTotal = Number(returnTotalProp ?? returnItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Math.abs(Number(item.price || 0)) * (item.productType === 'tan' ? Number(item.metersPerTan || 0) : 1), 0))
@@ -92,6 +94,12 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
               <div className="flex-1 min-w-0">
                 <strong className="block whitespace-normal break-words text-[#12332d] font-semibold text-sm sm:text-base">{item.productType === 'tan' ? item.name : item.articleNumber || item.article || item.code || item.name} {item.productType === 'tan' && <span className="ml-1 rounded bg-[#f3ead7] px-2 py-0.5 text-[10px] text-[#765a30]">Tan</span>}</strong>
                 {item.productType === 'tan' ? <small className="block text-[#718078] text-xs">Type: {item.tanType} · Batch: {item.batchNumber} · {item.metersPerTan} m / Tan</small> : <small className="block whitespace-normal break-words text-[#718078] text-xs font-medium">Brand Name: {item.name}</small>}
+                {item.stockUnavailable
+                  ? <small className="mt-0.5 block text-xs font-semibold text-red-700">No longer in stock — remove this item to save the bill.</small>
+                  : item.availableQuantity == null ? null
+                  : Number(neededByProduct.get(item.productId) || 0) > Number(item.availableQuantity)
+                    ? <small className="mt-0.5 block text-xs font-semibold text-red-700">Only {Number(item.availableQuantity)} available, cart has {Number(neededByProduct.get(item.productId))}.</small>
+                    : <small className="mt-0.5 block text-xs text-[#718078]">Available: {Number(item.availableQuantity)}{item.productType === 'tan' ? ' Tan' : ''}</small>}
               </div>
 
               <div className="flex flex-wrap items-center justify-start gap-3 self-start max-w-full">
