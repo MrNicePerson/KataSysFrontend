@@ -1,4 +1,6 @@
 import Swal from 'sweetalert2'
+import SyncStatus from './src/components/SyncStatus.jsx'
+import { saveWithLocalSync, finishLocalSync, readPendingSync } from './src/api/pendingSync.js'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { apiRequest, changePassword, getBootstrapStatus, getCurrentUser, getSaleDayStatus as fetchSaleDayStatus, getWorkspace, registerAccount, signIn } from './src/api/client.js'
 import AccountStatement from './src/components/AccountStatement/AccountStatement.jsx'
@@ -60,6 +62,9 @@ const pageOrder = Object.entries(pagePermissions)
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem('katasys-token') || '')
   const [user, setUser] = useState(null)
+  const [syncEnabled, setSyncEnabled] = useState(false)
+  const [workspaceRevision, setWorkspaceRevision] = useState(0)
+  const [syncRevision, setSyncRevision] = useState(0)
   const [database, setDatabase] = useState(createEmptyDatabase)
   const [authLoading, setAuthLoading] = useState(() => Boolean(sessionStorage.getItem('katasys-token')))
   const [registrationAvailable, setRegistrationAvailable] = useState(false)
@@ -161,6 +166,8 @@ export default function App() {
     if (request !== workspaceRequestRef.current) return workspace.database
     setDatabase({ ...createEmptyDatabase(), ...workspace.database })
     setUser(workspace.user)
+    setSyncEnabled(workspace.syncProtocolVersion === 2)
+    setWorkspaceRevision(workspace.syncRevision || 0)
     setLanguage(workspace.language === 'ur' ? 'ur' : 'en')
     try { setServerSaleDayStatus(await fetchSaleDayStatus(activeToken)) } catch { setServerSaleDayStatus(null) }
     return workspace.database
@@ -181,6 +188,8 @@ export default function App() {
       .then(([current, workspace]) => {
         if (!active) return
         setUser(current.user)
+        setSyncEnabled(workspace.syncProtocolVersion === 2)
+        setWorkspaceRevision(workspace.syncRevision || 0)
         setDatabase({ ...createEmptyDatabase(), ...workspace.database })
         setLanguage(workspace.language === 'ur' ? 'ur' : 'en')
         if (current.user?.role === 'admin' || hasModuleView(current.user?.permissions, 'sales')) {
@@ -233,12 +242,17 @@ export default function App() {
     return runSingleFlight(pendingMutationRef.current, mutationKey, async () => {
       setOperationError('')
       try {
-        const result = await apiRequest(path, { token, method, body })
+        const queuedBeforeSave = user?.id ? await readPendingSync(user.id) : null
+        if (queuedBeforeSave && path.endsWith('recovery/bulk')) throw new Error('Finish the pending sync before running bulk recovery.')
+        const localSync = syncEnabled && !path.startsWith('admin/') && !path.endsWith('recovery/bulk')
+        const result = localSync ? await saveWithLocalSync(user.id, path, { token, method, body, syncRevision: workspaceRevision }) : await apiRequest(path, { token, method, body })
+        let refreshed = false
         if (refresh) {
-          try { await refreshWorkspace(token) } catch (error) {
+          try { await refreshWorkspace(token); refreshed = true } catch (error) {
             setOperationError(`Changes saved, but refresh failed. Reconnect and refresh before editing again: ${error.message}`)
           }
         }
+        if (localSync && refreshed) await finishLocalSync(user.id, JSON.stringify([path, method, body]))
         return result
       } catch (error) {
         setOperationError(error.message)
@@ -311,11 +325,17 @@ export default function App() {
   }
 
   const saveBill = async (bill) => {
+    const finishBillSync = async (saved) => {
+      if (!syncEnabled) return
+      const pending = await readPendingSync(user.id)
+      if (pending?.state === 'confirmed' && pending.result?.id === saved.id) await finishLocalSync(user.id, pending.signature)
+    }
     if (editingBillId) {
       const saved = await mutate(`sales/${editingBillId}`, { method: 'PATCH', body: { paymentPromises: bill.paymentPromises, customerId: bill.customerId, items: bill.items.map((item) => ({ lineId: item.lineId, productId: item.productId, code: item.code, name: item.name, quantity: item.quantity, price: item.price })), discount: bill.discount, payments: { cash: bill.payments?.cash, bank: bill.payments?.bank ?? bill.payments?.bankTransfer, cheque: bill.payments?.cheque }, bankDetails: bill.bankDetails, cheque: bill.cheque, padInvoiceNumber: bill.padInvoiceNumber, customerPhone: bill.customerPhone, customerAddress: bill.customerAddress }, refresh: false })
       if (!saved) return null
       try {
         await refreshWorkspace(token)
+        await finishBillSync(saved)
       } catch (error) {
         setOperationError(`Bill updated, but the bill list could not refresh: ${error.message}`)
       }
@@ -328,6 +348,7 @@ export default function App() {
     if (!saved) return null
     try {
       await refreshWorkspace(token)
+      await finishBillSync(saved)
     } catch (error) {
       setOperationError(`Bill saved, but workspace refresh failed: ${error.message}`)
     }
@@ -437,7 +458,8 @@ export default function App() {
   return <>
     <Header user={user} token={token} showNotifications={can('notifications')} canManageNotifications={can('notifications', 'manage')} menuButtonRef={menuButtonRef} onMenuClick={openNavigation} onSignOut={signOut} onViewAllNotifications={() => setCurrentPage('notifications')} onOpenNotification={openNotification} />
     {operationError && <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-12 pt-4"><p className="p-3 rounded-lg bg-red-50 text-red-700 text-sm" role="alert">{operationError}</p></div>}
-    <Suspense fallback={<main className="min-h-[55vh] grid place-items-center text-[#52645c]">Loading page…</main>}>
+    {syncEnabled && <SyncStatus owner={user.id} token={token} onRecovered={async () => { await refreshWorkspace(token); setSyncRevision((value) => value + 1) }} />}
+    <Suspense key={syncRevision} fallback={<main className="min-h-[55vh] grid place-items-center text-[#52645c]">Loading page…</main>}>
     {activePage === 'notifications' ? <NotificationsPage token={token} canManage={can('notifications', 'manage')} onOpenNotification={openNotification} />
       : activePage === 'bill-receipt' && currentReceipt ? <BillReceipt bill={currentReceipt} products={database.products} onClose={() => navigateTo(receiptReturnPage)} />
       : activePage === 'new-customer' ? <NewCustomer onCancel={() => setCurrentPage(customerReturnPage)} onSave={saveCustomer} />

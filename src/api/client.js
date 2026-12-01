@@ -1,10 +1,10 @@
 const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || '/api'
+  import.meta.env?.VITE_API_URL || '/api'
 ).replace(/\/$/, '')
 
 export async function apiRequest(
   path,
-  { token, method = 'GET', body, signal, cache } = {}
+  { token, method = 'GET', body, signal, cache, syncKey, syncRevision } = {}
 ) {
   const response = await fetch(
     `${API_BASE_URL}/${String(path).replace(/^\//, '')}`,
@@ -14,6 +14,8 @@ export async function apiRequest(
       ...(cache ? { cache } : {}),
 
       headers: {
+        ...(syncKey ? { 'X-Sync-Key': syncKey } : {}),
+        ...(syncKey ? { 'X-Sync-Revision': String(syncRevision) } : {}),
         ...(body === undefined
           ? {}
           : { 'Content-Type': 'application/json' }),
@@ -32,9 +34,11 @@ export async function apiRequest(
   const result = await response.json().catch(() => ({}))
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       result.error || `Request failed (${response.status}).`
     )
+    error.syncRejected = result.syncRejected === true
+    throw error
   }
 
   return result.data ?? result
