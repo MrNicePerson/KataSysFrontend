@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { calculateAccountLedger, calculateBankBalanceSummary, calculateBusinessTotals, calculateDailyClosing, calculateDailyProfit, createAccount, createClaim, createEmptyDatabase, createSale, localDateString, processCustomerReturn, processSupplierReturn, receivePurchase, recordAccountPayment, recordExpense, recordHeldOrder, runDatabaseCommand, saveSettings, updateChequeStatus, updateClaimStatus, validateBackup } from './businessLogic.js'
 import { calculateDailyClosing as calculateBackendClosing } from '../../Backend/src/domain/businessLogic.js'
 
-test('supplier cash payments do not reduce the drawer in frontend or backend closing', () => {
+test('supplier cash payments reduce the drawer in frontend and backend closing', () => {
   const date = '2026-11-03'
   const database = createEmptyDatabase()
   database.dailyClosings = [{ id: 'opening', date, type: 'opening', amount: 1000 }]
@@ -11,7 +11,7 @@ test('supplier cash payments do not reduce the drawer in frontend or backend clo
   for (const calculate of [calculateDailyClosing, calculateBackendClosing]) {
     const closing = calculate(database, date)
     assert.equal(closing.supplierPayments, 250)
-    assert.equal(closing.expectedCash, 1000)
+    assert.equal(closing.expectedCash, 750)
   }
 })
 

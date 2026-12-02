@@ -207,5 +207,5 @@ test('added stock sidebar keeps a compact payment breakdown beside the items', (
     bankDetails: { bankName: 'Main Bank', accountNumber: '001' },
     cheques: [{ id: 'c1', number: 'CH-1', bank: 'Cheque Bank', amount: 300 }],
   }))
-  for (const text of ['Article Name', 'Quantity', 'Batch number', 'Cost per suit', 'Sale price per suit', 'Total cost', 'Payment Summary', 'Stock Total', 'Cash Paid', 'Bank Paid', 'Cheque Paid', 'Total Paid', 'Remaining Supplier Balance', 'Rs. 100.00', 'Rs. 200.00', 'Rs. 300.00', 'Rs. 600.00', 'Main Bank', 'CH-1', 'Cheque Bank']) assert.ok(html.includes(text), text)
+  for (const text of ['Product', 'Quantity', 'Batch number', 'Cost per suit', 'Sale price per suit', 'Total cost', 'Payment Summary', 'Stock Total', 'Cash Paid', 'Bank Paid', 'Cheque Paid', 'Total Paid', 'Remaining Supplier Balance', 'Rs. 100.00', 'Rs. 200.00', 'Rs. 300.00', 'Rs. 600.00', 'Main Bank', 'CH-1', 'Cheque Bank']) assert.ok(html.includes(text), text)
 })

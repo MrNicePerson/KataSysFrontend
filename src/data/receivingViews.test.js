@@ -78,7 +78,9 @@ test('old receiving records without batch or item fields still render', () => {
   const legacy = { id: 'old1', reference: 'PUR-201', supplier: 'Legacy', total: 10 }
   assert.equal(receivingLabel(legacy), 'PUR-201')
   assert.ok(render(ReceiveStock, { purchases: [legacy] }).includes('PUR-201'))
-  assert.ok(render(SupplierReturns, { purchases: [legacy] }).includes('PUR-201'))
+  // SupplierReturns is supplier-first now: a bill only lists once its supplier is picked,
+  // and a legacy row without supplierId is matched on the supplier name.
+  assert.ok(render(SupplierReturns, { suppliers: [{ id: 's9', name: 'Legacy' }], purchases: [legacy] }).includes('Legacy'))
 })
 
 test('reports resolve receiving movements without changing sales and adjustment references', () => {
@@ -108,11 +110,11 @@ test('saved receiving bill resolves to product and renders its original quantiti
   const details = render(ReceivingDetails, { purchase, supplier: { id: 's1', name: 'Ali Imran', supplierCode: 'CHANGED' } })
   for (const expected of [bill.batchNumber, 'Ali Imran', 'AA', '2026-10-03', 'bill-1', 'Lawn', '4 suits', 'Rs. 100', 'Rs. 150', 'Rs. 400']) assert.ok(details.includes(expected), expected)
   const stock = render(StockProducts, { products: [product], purchases: [purchase], suppliers: [{ id: 's1', name: 'Ali Imran' }] })
-  for (const expected of ['L-1', 'Brand Name: Lawn', 'Ali Imran', bill.batchNumber, 'Available', 'Cost per suit', 'Review stock', 'Export stock CSV']) assert.ok(stock.includes(expected), expected)
+  for (const expected of ['L-1', 'Brand Name: Lawn', 'Ali Imran', bill.batchNumber, 'Available', 'Cost per suit', 'Review stock', 'Export stock audit (Excel)']) assert.ok(stock.includes(expected), expected)
   assert.ok(!stock.includes('Location'))
-  assert.ok(!stock.includes('Reserved'))
+  // The stock table shows a Reserved column now, between On hand and Available.
+  assert.ok(stock.includes('Reserved'))
   assert.ok(!stock.includes('Print product labels'))
-  assert.ok(!stock.includes('Export stock audit'))
   assert.ok(!stock.includes('>Details<'))
   assert.ok(!stock.includes('>Adjust<'))
   const history = render(Suppliers, { suppliers: [{ id: 's1', name: 'Ali Imran', supplierCode: 'AA', balance: 400 }], products: [product], purchases: [purchase] })
@@ -180,7 +182,7 @@ test('reopened invoice renders separately persisted cheque details after a works
   const saved = JSON.parse(JSON.stringify({ id: 'sale-67', number: 'INV-0067', total: 500, due: 470, payments: { cash: 10, bank: 20, cheque: 19.8 }, items: [{ name: 'Article', quantity: 10, price: 50 }] }))
   const register = [{ id: 'ch-67', referenceId: saved.id, number: 'CH-REGRESSION', bank: 'Test Bank', amount: 19.8, issued: '2026-10-15', status: 'Pending' }]
   const html = render(BillReceipt, { bill: receiptBill(saved, register) })
-  for (const expected of ['INV-0067', 'CH-REGRESSION', 'Test Bank', '15-10-2026', '19.8', '470']) assert.ok(html.includes(expected), expected)
+  for (const expected of ['INV-0067', 'CH-REGRESSION', 'Test Bank', '15/10/2026', '19.8', '470']) assert.ok(html.includes(expected), expected)
   assert.ok(!html.includes('Details unavailable'))
   assert.ok(!html.includes('Individual cheque information was not saved'))
 })
@@ -194,6 +196,6 @@ test('receipt resolves article from stock and prints cheque details with the sof
       cheques: [{ id: 'ch-1', number: 'CH-22', bank: 'HBL', amount: 300, issued: '2026-10-12', expectedClearanceDate: '2026-10-20', status: 'Pending' }],
     },
   })
-  for (const expected of ['ART-310', 'Cheque Details', 'CH-22', 'HBL', '20-10-2026', 'Pending', 'Software by Crown Software House', '03197794021']) assert.ok(html.includes(expected), expected)
+  for (const expected of ['ART-310', 'Cheque Details', 'CH-22', 'HBL', '20/10/2026', 'Pending', 'Software by Crown Software House', '03197794021']) assert.ok(html.includes(expected), expected)
   assert.ok(!html.includes('Brand Name'))
 })
