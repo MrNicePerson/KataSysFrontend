@@ -255,6 +255,10 @@ export default function App() {
         if (localSync && refreshed) await finishLocalSync(user.id, JSON.stringify([path, method, body]))
         return result
       } catch (error) {
+        // A rejected sync leaves this device on an old revision, so every later save would be
+        // refused too. Pulling the current data back means the user can read what changed and
+        // press save again instead of reloading the page by hand.
+        if (error.syncRejected) { try { await refreshWorkspace(token) } catch { /* the message below already tells the user to refresh */ } }
         setOperationError(error.message)
         if (throwOnError) throw error
         return null
@@ -280,6 +284,9 @@ export default function App() {
   const navigateTo = (page) => {
     const pages = { 'New sale': 'new-sale', 'New customer': 'new-customer', 'Bills & receipts': 'bills', 'Customer Returns': 'returns', 'Orders & held bills': 'orders', 'Stock & products': 'stock', 'Receive stock': 'receive', 'Supplier return history': 'supplier-returns', 'Defects & claims': 'claims', Suppliers: 'suppliers', 'Customer khata': 'khata', 'Cheque register': 'cheques', 'Shop expenses': 'expenses', 'Daily closing': 'closing', Reports: 'reports', Settings: 'settings' }
     const nextPage = pages[page] || page || 'new-sale'
+    // A failed save left its message in the banner above every page. Moving to another
+    // screen means the user has left that attempt behind, so the warning goes with it.
+    setOperationError('')
     if (nextPage === 'closing') setDailyClosingInitialTab('overview')
     if (nextPage === 'khata') setCustomerKhataTab('accounts')
     setCurrentPage(nextPage)

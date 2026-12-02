@@ -38,6 +38,7 @@ export async function apiRequest(
       result.error || `Request failed (${response.status}).`
     )
     error.syncRejected = result.syncRejected === true
+    if (result.syncRevision != null) error.syncRevision = Number(result.syncRevision)
     throw error
   }
 
