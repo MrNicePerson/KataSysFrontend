@@ -1,10 +1,19 @@
 import { useState } from 'react'
-import { Printer } from 'lucide-react'
+import { Printer, Search } from 'lucide-react'
 import { receivingLabel } from '../../data/receiving.js'
+
+// Every word typed has to appear somewhere in the item name, its code or its batch, so
+// "dhanak 114" finds the one line without the shopkeeper knowing which field holds what.
+export function matchesItemSearch(search, haystack) {
+  const terms = String(search || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const text = String(haystack || '').toLowerCase()
+  return terms.every((term) => text.includes(term))
+}
 
 export default function SupplierReturns({ suppliers = [], products = [], purchases = [], returns = [], onSubmit }) {
   const [supplierId, setSupplierId] = useState('')
   const [selectedItems, setSelectedItems] = useState({})
+  const [itemSearch, setItemSearch] = useState('')
   const [reason, setReason] = useState('')
   const [message, setMessage] = useState('')
   const [returnBill, setReturnBill] = useState(null)
@@ -19,6 +28,10 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
     return { purchase: purchaseEntry, item, key: `${purchaseEntry.id}:${item.lineId || item.productId || item.code || index}`, returnLimit: Math.min(Math.max(0, Number(item.quantity || 0) - priorReturns), stockAvailable) }
   }))
   const selectedLines = supplierLines.filter((entry) => selectedItems[entry.key] != null)
+  // A line already ticked stays on screen whatever is typed, so a quantity entered earlier
+  // cannot quietly vanish behind the filter and be submitted unseen.
+  const visibleLines = supplierLines.filter((entry) => selectedItems[entry.key] != null
+    || matchesItemSearch(itemSearch, `${entry.item.productName || entry.item.name || ''} ${entry.item.code || ''} ${receivingLabel(entry.purchase)}`))
 
   const submit = async (event) => {
     event.preventDefault()
@@ -57,15 +70,28 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#173b32]">
             Supplier
-            <select required value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setSelectedItems({}) }} className="w-full h-11 px-3.5 rounded-xl border border-[#dfe4dc] bg-white text-sm text-[#173b32] focus:outline-none focus:border-[#155b4b]">
+            <select required value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setSelectedItems({}); setItemSearch('') }} className="w-full h-11 px-3.5 rounded-xl border border-[#dfe4dc] bg-white text-sm text-[#173b32] focus:outline-none focus:border-[#155b4b]">
               <option value="">Choose supplier</option>
               {suppliers.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
             </select>
           </label>
           <section className="sm:col-span-2 lg:col-span-3 flex flex-col gap-2 text-xs sm:text-sm font-semibold text-[#173b32]">
-            <h3>Choose multiple received items and return quantities</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3>Choose multiple received items and return quantities</h3>
+              <label className="relative flex items-center">
+                <Search size={15} className="pointer-events-none absolute left-3 text-[#718078]" />
+                <input
+                  type="search"
+                  value={itemSearch}
+                  onChange={(event) => setItemSearch(event.target.value)}
+                  placeholder="Search item, code or batch"
+                  aria-label="Search received items"
+                  className="h-9 w-56 rounded-xl border border-[#dfe4dc] bg-white pl-9 pr-3 text-sm font-normal text-[#173b32] focus:outline-none focus:border-[#155b4b]"
+                />
+              </label>
+            </div>
             <div className="max-h-72 overflow-y-auto rounded-xl border border-[#dfe4dc] divide-y divide-[#edf0eb]">
-              {!supplierId || !supplierLines.length ? <p className="p-4 text-sm font-normal text-[#718078]">{supplierId ? 'No received items found for this supplier.' : 'Choose a supplier first.'}</p> : supplierLines.map(({ purchase: purchaseEntry, item, key, returnLimit }) => {
+              {!supplierId || !visibleLines.length ? <p className="p-4 text-sm font-normal text-[#718078]">{!supplierId ? 'Choose a supplier first.' : supplierLines.length ? 'No received item matches this search.' : 'No received items found for this supplier.'}</p> : visibleLines.map(({ purchase: purchaseEntry, item, key, returnLimit }) => {
                 const checked = selectedItems[key] != null
                 return <div key={key} className="flex flex-wrap items-center gap-3 p-3">
                   <input type="checkbox" aria-label={`Select ${item.productName || item.name || item.code}`} checked={checked} disabled={returnLimit < 1} onChange={(event) => setSelectedItems((current) => {

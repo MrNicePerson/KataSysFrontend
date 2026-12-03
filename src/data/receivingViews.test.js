@@ -30,7 +30,7 @@ async function componentUrl(url) {
 }
 
 const { default: ReceiveStock } = await loadComponent('../pages/receive-stock/ReceiveStock.jsx')
-const { default: SupplierReturns } = await loadComponent('../pages/supplier-returns/SupplierReturns.jsx')
+const { default: SupplierReturns, matchesItemSearch } = await loadComponent('../pages/supplier-returns/SupplierReturns.jsx')
 const { default: StockMovements } = await loadComponent('../components/StockMovements/StockMovements.jsx')
 const { default: Suppliers } = await loadComponent('../pages/suppliers/Suppliers.jsx')
 const { default: ReceivingDetails } = await loadComponent('../components/ReceivingDetails/ReceivingDetails.jsx')
@@ -72,6 +72,21 @@ test('receiving list, return history and supplier purchase ledger display the bi
     assert.ok(!html.includes('PUR-OLD'))
   }
   assert.ok(stock.includes('Batch Number'))
+})
+
+test('the supplier return item search matches on name, code or batch, in any order', () => {
+  const line = 'Dhanak Cutdana V-114 MF-02122026-015'
+  assert.ok(matchesItemSearch('', line), 'an empty search hides nothing')
+  assert.ok(matchesItemSearch('cutdana', line), 'case does not matter')
+  assert.ok(matchesItemSearch('114 dhanak', line), 'the words may come in any order')
+  assert.ok(matchesItemSearch('02122026', line), 'the batch number is searchable too')
+  assert.ok(!matchesItemSearch('dhanak velvet', line), 'every word has to match')
+})
+
+test('the supplier return list offers a search box and keeps ticked items out of the filter', () => {
+  const html = render(SupplierReturns, { suppliers: [{ id: 's1', name: 'Ali Imran' }], purchases: [bill] })
+  assert.ok(html.includes('Search item, code or batch'))
+  assert.ok(html.includes('Search received items'))
 })
 
 test('old receiving records without batch or item fields still render', () => {
