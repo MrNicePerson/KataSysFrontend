@@ -30,7 +30,7 @@ async function componentUrl(url) {
 }
 
 const { default: ReceiveStock } = await loadComponent('../pages/receive-stock/ReceiveStock.jsx')
-const { default: SupplierReturns, matchesItemSearch } = await loadComponent('../pages/supplier-returns/SupplierReturns.jsx')
+const { default: SupplierReturns, matchesItemSearch, groupSupplierReturns } = await loadComponent('../pages/supplier-returns/SupplierReturns.jsx')
 const { default: StockMovements } = await loadComponent('../components/StockMovements/StockMovements.jsx')
 const { default: Suppliers } = await loadComponent('../pages/suppliers/Suppliers.jsx')
 const { default: ReceivingDetails } = await loadComponent('../components/ReceivingDetails/ReceivingDetails.jsx')
@@ -65,9 +65,8 @@ test('Customer Khata keeps Recovery All and New customer, with one vertical cash
 
 test('receiving list, return history and supplier purchase ledger display the bill batch', () => {
   const stock = render(ReceiveStock, { purchases: [bill] })
-  const returns = render(SupplierReturns, { purchases: [bill], returns: [{ id: 'ret1', purchaseId: bill.id, itemName: 'Lawn', quantity: 1 }] })
   const suppliers = render(Suppliers, { suppliers: [{ id: 's1', name: 'Ali Imran', balance: 100 }], purchases: [bill] })
-  for (const html of [stock, returns, suppliers]) {
+  for (const html of [stock, suppliers]) {
     assert.ok(html.includes(bill.batchNumber))
     assert.ok(!html.includes('PUR-OLD'))
   }
@@ -87,6 +86,41 @@ test('the supplier return list offers a search box and keeps ticked items out of
   const html = render(SupplierReturns, { suppliers: [{ id: 's1', name: 'Ali Imran' }], purchases: [bill] })
   assert.ok(html.includes('Search item, code or batch'))
   assert.ok(html.includes('Search received items'))
+})
+
+test('the return history groups by supplier and then by the day the goods went back', () => {
+  const lines = [
+    { id: 'r1', supplierId: 's1', date: '2026-12-03', itemName: 'Hoor', quantity: 12, amount: 54000 },
+    { id: 'r2', supplierId: 's1', date: '2026-12-03', itemName: 'Milli', quantity: 9, amount: 26100 },
+    { id: 'r3', supplierId: 's1', date: '2026-11-18', itemName: 'Lush', quantity: 60, amount: 264000 },
+    { id: 'r4', supplierId: 's2', date: '2026-12-03', itemName: 'Lawn', quantity: 3, amount: 12000 },
+  ]
+  const [milli, other] = groupSupplierReturns(lines, [{ id: 's1', name: 'Ali Imran' }, { id: 's2', name: 'Milli Fashion' }])
+
+  assert.equal(milli.name, 'Ali Imran', 'suppliers come back in name order')
+  assert.equal(milli.quantity, 81, 'the supplier row totals every item sent back')
+  assert.equal(milli.amount, 344100)
+  assert.deepEqual(milli.days.map((day) => day.date), ['2026-12-03', '2026-11-18'], 'the newest day is first')
+  assert.equal(milli.days[0].entries.length, 2, 'one day holds the items returned that day')
+  assert.equal(milli.days[0].quantity, 21)
+  assert.equal(other.name, 'Milli Fashion')
+
+  // A row saved before suppliers were linked still has to appear somewhere.
+  const [orphan] = groupSupplierReturns([{ id: 'r5', date: '2026-10-01', quantity: 1, amount: 10 }], [])
+  assert.equal(orphan.name, 'Supplier not recorded')
+})
+
+test('the return history lists each supplier once with a View to open the days', () => {
+  const html = render(SupplierReturns, {
+    suppliers: [{ id: 's1', name: 'Ali Imran' }],
+    purchases: [bill],
+    returns: [{ id: 'ret1', supplierId: 's1', purchaseId: bill.id, date: '2026-12-03', itemName: 'Lawn', quantity: 1, amount: 100 }],
+  })
+  assert.ok(html.includes('Items Sent Back'))
+  assert.ok(html.includes('View returns for Ali Imran'))
+  // The day and its items stay shut until the View button is pressed.
+  assert.ok(!html.includes('2026-12-03'))
+  assert.ok(!html.includes(bill.batchNumber))
 })
 
 test('old receiving records without batch or item fields still render', () => {

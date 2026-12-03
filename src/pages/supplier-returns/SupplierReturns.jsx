@@ -1,9 +1,36 @@
-import { useState } from 'react'
-import { Printer, Search } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { ChevronDown, ChevronRight, Printer, Search } from 'lucide-react'
 import { receivingLabel } from '../../data/receiving.js'
 
 // Every word typed has to appear somewhere in the item name, its code or its batch, so
 // "dhanak 114" finds the one line without the shopkeeper knowing which field holds what.
+// The history used to be one flat list of lines. Grouping it by supplier, and inside that by
+// the day the goods went back, answers what is actually asked of it: how much has gone back to
+// this supplier in all, and what made up each day's lot.
+export function groupSupplierReturns(returns = [], suppliers = []) {
+  const groups = new Map()
+  for (const entry of returns) {
+    const name = suppliers.find((supplier) => supplier.id === entry.supplierId)?.name || entry.supplierName || entry.supplier || 'Supplier not recorded'
+    const key = entry.supplierId || name
+    if (!groups.has(key)) groups.set(key, { key, name, entries: [], days: new Map() })
+    const group = groups.get(key)
+    group.entries.push(entry)
+    const date = entry.date || 'No date'
+    if (!group.days.has(date)) group.days.set(date, { key: `${key}|${date}`, date, entries: [] })
+    group.days.get(date).entries.push(entry)
+  }
+  const sum = (entries, field) => entries.reduce((total, entry) => total + Number(entry[field] || 0), 0)
+  return [...groups.values()].map((group) => ({
+    key: group.key,
+    name: group.name,
+    quantity: sum(group.entries, 'quantity'),
+    amount: sum(group.entries, 'amount'),
+    days: [...group.days.values()]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .map((day) => ({ ...day, quantity: sum(day.entries, 'quantity'), amount: sum(day.entries, 'amount') })),
+  })).sort((a, b) => a.name.localeCompare(b.name))
+}
+
 export function matchesItemSearch(search, haystack) {
   const terms = String(search || '').trim().toLowerCase().split(/\s+/).filter(Boolean)
   const text = String(haystack || '').toLowerCase()
@@ -17,6 +44,10 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
   const [reason, setReason] = useState('')
   const [message, setMessage] = useState('')
   const [returnBill, setReturnBill] = useState(null)
+  const [openSupplier, setOpenSupplier] = useState('')
+  const [openDay, setOpenDay] = useState('')
+
+  const returnGroups = groupSupplierReturns(returns, suppliers)
 
   const supplier = suppliers.find((entry) => entry.id === supplierId)
   const supplierPurchases = purchases.filter((entry) => entry.supplierId === supplierId || String(entry.supplier || '').trim().toLowerCase() === String(supplier?.name || '').trim().toLowerCase())
@@ -138,33 +169,74 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
         <table className="w-full text-left text-xs sm:text-sm min-w-[700px]">
           <thead className="bg-[#f7faf5] border-b border-[#e2e6df] text-[#718078] uppercase text-[11px] font-bold tracking-wider">
             <tr>
-              <th className="px-4 sm:px-6 py-3.5">Date</th>
-              <th className="px-4 sm:px-6 py-3.5">Receiving Batch</th>
-              <th className="px-4 sm:px-6 py-3.5">Item</th>
-              <th className="px-4 sm:px-6 py-3.5">Qty</th>
-              <th className="px-4 sm:px-6 py-3.5">Amount</th>
-              <th className="px-4 sm:px-6 py-3.5">Reason</th>
+              <th className="px-4 sm:px-6 py-3.5">Supplier</th>
+              <th className="px-4 sm:px-6 py-3.5">Return Days</th>
+              <th className="px-4 sm:px-6 py-3.5">Items Sent Back</th>
+              <th className="px-4 sm:px-6 py-3.5">Total Amount</th>
+              <th className="px-4 sm:px-6 py-3.5 text-right">Details</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#edf0eb]">
-            {returns.length ? (
-              returns.map((entry) => (
-                <tr key={entry.id} className="hover:bg-[#f8faf7]">
-                  <td className="px-4 sm:px-6 py-4 text-[#718078]">{entry.date}</td>
-                  <td className="px-4 sm:px-6 py-4 font-bold text-[#173b32]">
-                    {entry.batchNumber || receivingLabel(purchases.find((p) => p.id === entry.purchaseId)) || '—'}
+            {returnGroups.length ? returnGroups.map((group) => {
+              const supplierOpen = openSupplier === group.key
+              return <Fragment key={group.key}>
+                <tr className="hover:bg-[#f8faf7]">
+                  <td className="px-4 sm:px-6 py-4 font-bold text-[#173b32]">{group.name}</td>
+                  <td className="px-4 sm:px-6 py-4 text-[#718078]">{group.days.length} day{group.days.length === 1 ? '' : 's'}</td>
+                  <td className="px-4 sm:px-6 py-4 font-bold">{group.quantity}</td>
+                  <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-bold">Rs. {group.amount.toLocaleString()}</td>
+                  <td className="px-4 sm:px-6 py-4 text-right">
+                    <button type="button" aria-expanded={supplierOpen} aria-label={`View returns for ${group.name}`} onClick={() => { setOpenSupplier(supplierOpen ? '' : group.key); setOpenDay('') }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfe4dc] px-3 py-1.5 text-xs font-bold text-[#155b4b] hover:bg-[#eaf3e7] cursor-pointer">
+                      {supplierOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} View
+                    </button>
                   </td>
-                  <td className="px-4 sm:px-6 py-4 font-semibold text-[#12332d]">{entry.itemName}</td>
-                  <td className="px-4 sm:px-6 py-4 font-bold">{entry.quantity}</td>
-                  <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-bold">
-                    Rs. {Number(entry.amount || 0).toLocaleString()}
-                  </td>
-                  <td className="px-4 sm:px-6 py-4 text-[#718078]">{entry.reason}</td>
                 </tr>
-              ))
-            ) : (
+                {supplierOpen && group.days.map((day) => {
+                  const dayOpen = openDay === day.key
+                  return <Fragment key={day.key}>
+                    <tr className="bg-[#f7faf5]">
+                      <td className="px-4 sm:px-6 py-3 pl-8 sm:pl-12 font-semibold text-[#173b32]">{day.date}</td>
+                      <td className="px-4 sm:px-6 py-3 text-[#718078]">{day.entries.length} item{day.entries.length === 1 ? '' : 's'}</td>
+                      <td className="px-4 sm:px-6 py-3 font-bold">{day.quantity}</td>
+                      <td className="px-4 sm:px-6 py-3 text-[#155b4b] font-bold">Rs. {day.amount.toLocaleString()}</td>
+                      <td className="px-4 sm:px-6 py-3 text-right">
+                        <button type="button" aria-expanded={dayOpen} aria-label={`View items returned on ${day.date}`} onClick={() => setOpenDay(dayOpen ? '' : day.key)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfe4dc] px-3 py-1.5 text-xs font-bold text-[#155b4b] hover:bg-[#eaf3e7] cursor-pointer">
+                          {dayOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} View
+                        </button>
+                      </td>
+                    </tr>
+                    {dayOpen && <tr>
+                      <td colSpan="5" className="px-4 sm:px-6 py-4">
+                        <table className="w-full text-left text-xs sm:text-sm">
+                          <thead className="text-[#718078] uppercase text-[11px] font-bold tracking-wider">
+                            <tr>
+                              <th className="py-2 pr-4">Item</th>
+                              <th className="py-2 pr-4">Receiving Batch</th>
+                              <th className="py-2 pr-4">Qty</th>
+                              <th className="py-2 pr-4">Amount</th>
+                              <th className="py-2">Reason</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#edf0eb]">
+                            {day.entries.map((entry) => (
+                              <tr key={entry.id}>
+                                <td className="py-2.5 pr-4 font-semibold text-[#12332d]">{entry.itemName}{entry.code ? ` · ${entry.code}` : ''}</td>
+                                <td className="py-2.5 pr-4 font-bold text-[#173b32]">{entry.batchNumber || receivingLabel(purchases.find((entry2) => entry2.id === entry.purchaseId)) || '—'}</td>
+                                <td className="py-2.5 pr-4 font-bold">{entry.quantity}</td>
+                                <td className="py-2.5 pr-4 text-[#155b4b] font-bold">Rs. {Number(entry.amount || 0).toLocaleString()}</td>
+                                <td className="py-2.5 text-[#718078]">{entry.reason || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </td>
+                    </tr>}
+                  </Fragment>
+                })}
+              </Fragment>
+            }) : (
               <tr>
-                <td colSpan="6" className="px-4 sm:px-6 py-8 text-center text-[#718078]">
+                <td colSpan="5" className="px-4 sm:px-6 py-8 text-center text-[#718078]">
                   No supplier returns recorded.
                 </td>
               </tr>
