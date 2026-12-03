@@ -1,6 +1,6 @@
 import Swal from 'sweetalert2'
 import SyncStatus from './src/components/SyncStatus.jsx'
-import { saveWithLocalSync, finishLocalSync, readPendingSync } from './src/api/pendingSync.js'
+import { saveWithLocalSync, readPendingQueue } from './src/api/pendingSync.js'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { apiRequest, changePassword, getBootstrapStatus, getCurrentUser, getSaleDayStatus as fetchSaleDayStatus, getWorkspace, registerAccount, signIn } from './src/api/client.js'
 import AccountStatement from './src/components/AccountStatement/AccountStatement.jsx'
@@ -160,6 +160,12 @@ export default function App() {
   }, [token, user, authLoading, currentPage, editingBillId, serverSaleDayStatus])
 
   const workspaceRequestRef = useRef(0)
+  const refreshWorkspaceInBackground = (activeToken = token) => {
+    refreshWorkspace(activeToken).catch((error) => {
+      setOperationError(`Saved. The screen could not reload its data: ${error.message}`)
+    })
+  }
+
   const refreshWorkspace = async (activeToken = token) => {
     const request = ++workspaceRequestRef.current
     const workspace = await getWorkspace(activeToken)
@@ -242,17 +248,13 @@ export default function App() {
     return runSingleFlight(pendingMutationRef.current, mutationKey, async () => {
       setOperationError('')
       try {
-        const queuedBeforeSave = user?.id ? await readPendingSync(user.id) : null
-        if (queuedBeforeSave && path.endsWith('recovery/bulk')) throw new Error('Finish the pending sync before running bulk recovery.')
+        // Bulk recovery rewrites many ledgers at once, so it is the one command that still
+        // insists on a clean queue before it runs.
+        const queuedBeforeSave = user?.id ? await readPendingQueue(user.id) : []
+        if (queuedBeforeSave.length && path.endsWith('recovery/bulk')) throw new Error('Some changes are still going to the server. Wait for them to finish before running bulk recovery.')
         const localSync = syncEnabled && !path.startsWith('admin/') && !path.endsWith('recovery/bulk')
         const result = localSync ? await saveWithLocalSync(user.id, path, { token, method, body, syncRevision: workspaceRevision }) : await apiRequest(path, { token, method, body })
-        let refreshed = false
-        if (refresh) {
-          try { await refreshWorkspace(token); refreshed = true } catch (error) {
-            setOperationError(`Changes saved, but refresh failed. Reconnect and refresh before editing again: ${error.message}`)
-          }
-        }
-        if (localSync && refreshed) await finishLocalSync(user.id, JSON.stringify([path, method, body]))
+        if (refresh) refreshWorkspaceInBackground(token)
         return result
       } catch (error) {
         // A rejected sync leaves this device on an old revision, so every later save would be
@@ -332,20 +334,10 @@ export default function App() {
   }
 
   const saveBill = async (bill) => {
-    const finishBillSync = async (saved) => {
-      if (!syncEnabled) return
-      const pending = await readPendingSync(user.id)
-      if (pending?.state === 'confirmed' && pending.result?.id === saved.id) await finishLocalSync(user.id, pending.signature)
-    }
     if (editingBillId) {
       const saved = await mutate(`sales/${editingBillId}`, { method: 'PATCH', body: { paymentPromises: bill.paymentPromises, customerId: bill.customerId, items: bill.items.map((item) => ({ lineId: item.lineId, productId: item.productId, code: item.code, name: item.name, quantity: item.quantity, price: item.price })), discount: bill.discount, payments: { cash: bill.payments?.cash, bank: bill.payments?.bank ?? bill.payments?.bankTransfer, cheque: bill.payments?.cheque }, bankDetails: bill.bankDetails, cheque: bill.cheque, padInvoiceNumber: bill.padInvoiceNumber, customerPhone: bill.customerPhone, customerAddress: bill.customerAddress }, refresh: false })
       if (!saved) return null
-      try {
-        await refreshWorkspace(token)
-        await finishBillSync(saved)
-      } catch (error) {
-        setOperationError(`Bill updated, but the bill list could not refresh: ${error.message}`)
-      }
+      refreshWorkspaceInBackground(token)
       setEditingBillId(null)
       setResumeDraft(null)
       await showInvoice(saved, 'bills')
@@ -353,12 +345,9 @@ export default function App() {
     }
     const saved = await mutate('sales', { body: bill, refresh: false })
     if (!saved) return null
-    try {
-      await refreshWorkspace(token)
-      await finishBillSync(saved)
-    } catch (error) {
-      setOperationError(`Bill saved, but workspace refresh failed: ${error.message}`)
-    }
+    // The receipt is printed from what the server sent back, so the bill can go up on screen
+    // at once while the rest of the workspace catches up behind it.
+    refreshWorkspaceInBackground(token)
     await showInvoice(saved, 'new-sale')
     return saved
   }

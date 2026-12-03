@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import 'fake-indexeddb/auto'
-import { saveWithLocalSync, readPendingSync, retryLocalSync, finishLocalSync } from './pendingSync.js'
+import { saveWithLocalSync, readPendingQueue, flushPendingSync } from './pendingSync.js'
 
-test('pending saves survive network loss, replay the same key and only clear after confirmation', async (t) => {
+function useBrowser(t) {
   const queues = new Map()
   Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() })
   Object.defineProperty(globalThis.navigator, 'locks', { configurable: true, value: { request(name, work) {
@@ -12,33 +12,58 @@ test('pending saves survive network loss, replay the same key and only clear aft
     return job
   } } })
   const calls = []
-  let offline = true
+  const state = { offline: true }
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push({ url, options })
-    if (offline) throw new TypeError('Connection lost')
+    if (state.offline) throw new TypeError('Failed to fetch')
     return new Response(JSON.stringify({ data: { id: 'saved-1' } }), { status: 200 })
   })
-  const owner = 'test-owner'
-  const body = { amount: 100 }
-  await assert.rejects(saveWithLocalSync(owner, 'customers/a/payments', { token: 'secret', method: 'POST', body }), /confirmation pending/)
-  const pending = await readPendingSync(owner)
-  assert.equal(pending.body.amount, 100)
-  assert.equal(JSON.stringify(pending).includes('secret'), false)
-  await assert.rejects(saveWithLocalSync(owner, 'customers/b/payments', { token: 'secret', method: 'POST', body }), /earlier save/)
-  assert.equal(calls.length, 1)
-  offline = false
-  await retryLocalSync(owner, 'new-token')
-  assert.equal(calls[0].options.headers['X-Sync-Key'], calls[1].options.headers['X-Sync-Key'])
-  assert.equal(calls[1].options.headers.Authorization, 'Bearer new-token')
-  assert.equal((await readPendingSync(owner)).state, 'confirmed')
-  await retryLocalSync(owner, 'new-token')
-  assert.equal(calls.length, 2, 'confirmed requests do not send again')
-  await finishLocalSync(owner, 'wrong-signature')
-  assert.ok(await readPendingSync(owner))
-  await finishLocalSync(owner, pending.signature)
-  assert.equal(await readPendingSync(owner), undefined)
-  assert.equal(await readPendingSync('other-user'), undefined)
-  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ error: 'Insufficient stock', syncRejected: true }), { status: 400 }))
-  await assert.rejects(saveWithLocalSync(owner, 'sales', { token: 'secret', method: 'POST', body }), /Insufficient stock/)
-  assert.equal(await readPendingSync(owner), undefined, 'definitively rejected commands allow correction')
+  return { calls, state }
+}
+
+test('a save that cannot reach the server is kept and sent later with the same key', async (t) => {
+  const { calls, state } = useBrowser(t)
+  const owner = 'owner-queue'
+
+  await assert.rejects(
+    saveWithLocalSync(owner, 'customers/a/payments', { token: 'secret', method: 'POST', body: { amount: 100 } }),
+    /It will reach the server by itself/,
+  )
+  const [held] = await readPendingQueue(owner)
+  assert.equal(held.body.amount, 100)
+  assert.equal(JSON.stringify(held).includes('secret'), false, 'the token is never written to disk')
+
+  state.offline = false
+  assert.equal(await flushPendingSync(owner, 'fresh-token'), true)
+  assert.equal(calls[1].options.headers['X-Sync-Key'], calls[0].options.headers['X-Sync-Key'], 'the server can tell it is the same save')
+  assert.equal(calls[1].options.headers.Authorization, 'Bearer fresh-token', 'it goes with whoever is signed in now')
+  assert.deepEqual(await readPendingQueue(owner), [], 'a confirmed save leaves the queue')
+  assert.equal(await flushPendingSync(owner, 'fresh-token'), false)
+})
+
+test('one stuck save no longer blocks the next one, and the queue keeps its order', async (t) => {
+  const { calls, state } = useBrowser(t)
+  const owner = 'owner-many'
+
+  for (const path of ['sales', 'orders', 'expenses']) {
+    await assert.rejects(saveWithLocalSync(owner, path, { token: 'secret', method: 'POST', body: { path } }), /It will reach the server/)
+  }
+  const waiting = await readPendingQueue(owner)
+  assert.deepEqual(waiting.map((entry) => entry.path), ['sales', 'orders', 'expenses'], 'oldest first')
+
+  state.offline = false
+  calls.length = 0
+  await flushPendingSync(owner, 'token')
+  assert.deepEqual(calls.map((call) => String(call.url).split('/').pop()), ['sales', 'orders', 'expenses'], 'they go in the order they were entered')
+  assert.deepEqual(await readPendingQueue(owner), [])
+  assert.deepEqual(await readPendingQueue('somebody-else'), [], 'another user sees nothing of this queue')
+})
+
+test('a save the server refuses is dropped instead of being retried for ever', async (t) => {
+  useBrowser(t)
+  const owner = 'owner-refused'
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ error: 'Not enough available stock.', syncRejected: true }), { status: 400 }))
+
+  await assert.rejects(saveWithLocalSync(owner, 'sales', { token: 'secret', method: 'POST', body: {} }), /Not enough available stock/)
+  assert.deepEqual(await readPendingQueue(owner), [], 'the user can correct the entry and save again')
 })

@@ -4,13 +4,18 @@ const API_BASE_URL = (
 
 export async function apiRequest(
   path,
-  { token, method = 'GET', body, signal, cache, syncKey, syncRevision } = {}
+  { token, method = 'GET', body, signal, cache, syncKey, syncRevision, timeout = 45000 } = {}
 ) {
-  const response = await fetch(
+  // Without a limit a dropped connection leaves the save spinning for minutes with nothing
+  // on screen to act on. A caller that brings its own signal keeps control of its own wait.
+  const abort = signal || (typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeout) : undefined)
+  let response
+  try {
+    response = await fetch(
     `${API_BASE_URL}/${String(path).replace(/^\//, '')}`,
     {
       method,
-      signal,
+      signal: abort,
       ...(cache ? { cache } : {}),
 
       headers: {
@@ -29,7 +34,17 @@ export async function apiRequest(
         ? {}
         : { body: JSON.stringify(body) }),
     }
-  )
+    )
+  } catch (error) {
+    // fetch only throws when no answer came back at all: no internet, the server asleep, or
+    // the wait above ran out. None of those carry a server message, so "Failed to fetch"
+    // would be all the shop ever saw.
+    const unreachable = new Error(error?.name === 'TimeoutError' || error?.name === 'AbortError'
+      ? 'The server took too long to answer. Check the internet connection.'
+      : 'Could not reach the server. Check the internet connection.')
+    unreachable.offline = true
+    throw unreachable
+  }
 
   const result = await response.json().catch(() => ({}))
 

@@ -16,6 +16,18 @@ test('a rejected sync carries the current revision back so the device can catch 
   assert.equal(error.syncRevision, 42)
 })
 
+test('a request that never reaches the server says so in plain words', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch') })
+  const offline = await apiRequest('sales', { token: 'secret', method: 'POST', body: {} }).then(() => null, (thrown) => thrown)
+  assert.match(offline.message, /Could not reach the server/)
+  assert.equal(offline.offline, true)
+  assert.ok(!offline.message.includes('Failed to fetch'), 'the browser wording never reaches the shop')
+
+  t.mock.method(globalThis, 'fetch', async () => { throw Object.assign(new Error('aborted'), { name: 'TimeoutError' }) })
+  const slow = await apiRequest('sales', { token: 'secret', method: 'POST', body: {} }).then(() => null, (thrown) => thrown)
+  assert.match(slow.message, /took too long/)
+})
+
 test('an ordinary failure leaves no revision to act on', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ error: 'Not enough available stock for Nureh Premier.' }), { status: 400 }))
 
