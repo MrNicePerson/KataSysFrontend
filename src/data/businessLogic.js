@@ -12,6 +12,7 @@ export function createEmptyDatabase() {
     suppliers: [],
     sales: [],
     purchases: [],
+    purchaseOrders: [],
     returns: [],
     supplierReturns: [],
     payments: [],
