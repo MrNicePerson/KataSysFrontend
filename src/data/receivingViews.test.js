@@ -202,6 +202,12 @@ test('keyboard sidebar exposes every top-level page and respects permissions', (
   for (const label of ['New sale', 'New customer', 'Bills &amp; receipts', 'Customer Returns', 'Orders &amp; held bills', 'Stock &amp; products', 'Receive stock', 'Supplier return history', 'Defects &amp; claims', 'Suppliers', 'Customer khata', 'Cheque register', 'Shop expenses', 'Daily closing', 'Reports', 'Settings']) {
     assert.ok(all.includes(label), label)
   }
+  assert.ok(all.includes('Purchase orders'), 'Purchase orders')
+  // Every page is one row. A label listed twice in the navigation would quietly draw two
+  // identical links, which is how this slipped in once already.
+  for (const label of ['Purchase orders', 'Receive stock', 'Stock &amp; products']) {
+    assert.equal(all.split(label).length - 1, 1, `${label} appears once`)
+  }
   const restricted = render(Sidebar, { activePage: 'stock', role: 'staff', permissions: { stock: true } })
   assert.ok(restricted.includes('Receive stock'))
   assert.ok(!restricted.includes('New customer'))

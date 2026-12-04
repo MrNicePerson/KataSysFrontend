@@ -2,7 +2,6 @@ const links = [
   ['▦', 'Stock & products'],
   ['↓', 'Receive stock'],
   ['⇄', 'Purchase orders'],
-  ['⇄', 'Purchase orders'],
   ['▾', 'Suppliers'],
   ['♧', 'Customer khata'],
   ['+', 'New customer'],
