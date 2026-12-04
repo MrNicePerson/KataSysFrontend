@@ -1,19 +1,32 @@
-import { ChevronDown, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { ChevronDown, Eye, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import OldItemReturn from './OldItemReturn.jsx'
 import { cartNeededByProduct } from '../../data/cartStock.js'
+import { cartCost, costIncomplete, lineCost } from './costView.js'
 
-export default function CurrentCart({ items, discount, discountInput, paymentPromises = [], onDiscountChange, onAddReturn, onAddOldReturn, suppliers = [], onReturnAdded, onRemoveItem, onUpdateItem, onSaveBill, onHoldBill, onClear, purchasedItems = [], saleSubtotal: saleSubtotalProp, returnTotal: returnTotalProp, refundType = 'cash', onRefundTypeChange, saving = false }) {
+// Long enough to read a figure, short enough that it is gone again before the customer on the
+// other side of the counter leans over.
+const COST_VISIBLE_MS = 10000
+
+export default function CurrentCart({ items, discount, discountInput, paymentPromises = [], onDiscountChange, onAddReturn, onAddOldReturn, suppliers = [], onReturnAdded, onRemoveItem, onUpdateItem, onSaveBill, onHoldBill, onClear, purchasedItems = [], saleSubtotal: saleSubtotalProp, returnTotal: returnTotalProp, refundType = 'cash', onRefundTypeChange, saving = false, products = [], canSeeCost = false }) {
+  const [costOpen, setCostOpen] = useState(false)
   const [oldReturnOpen, setOldReturnOpen] = useState(false)
   const [returnItem, setReturnItem] = useState({ itemCode: '', quantity: 1, condition: 'Return' })
   const [returnError, setReturnError] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const saleItems = items.filter((item) => !item.isReturn && !item.returnQuantity)
+  useEffect(() => {
+    if (!costOpen) return undefined
+    const timer = setTimeout(() => setCostOpen(false), COST_VISIBLE_MS)
+    return () => clearTimeout(timer)
+  }, [costOpen])
   const neededByProduct = cartNeededByProduct(items)
   const returnItems = items.filter((item) => item.isReturn || item.returnQuantity)
   const subtotal = Number(saleSubtotalProp ?? saleItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.price || 0) * (item.productType === 'tan' ? Number(item.metersPerTan || 0) : 1), 0))
   const returnTotal = Number(returnTotalProp ?? returnItems.reduce((sum, item) => sum + Number(item.quantity || 0) * Math.abs(Number(item.price || 0)) * (item.productType === 'tan' ? Number(item.metersPerTan || 0) : 1), 0))
   const settlementBalance = subtotal - Number(discount || 0) - returnTotal
+  const buyingTotal = cartCost(items, products)
+  const costUnknown = costIncomplete(items, products)
   const total = Math.max(0, settlementBalance)
   const itemCount = saleItems.reduce((sum, item) => sum + item.quantity, 0)
   const [selectedPurchasedItem, setSelectedPurchasedItem] = useState(null)
@@ -85,6 +98,16 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
         <span className="px-3 py-1 rounded-lg bg-[#e8f2e3] text-[#557250] text-xs sm:text-sm font-semibold whitespace-nowrap">
           {itemCount} items
         </span>
+        {canSeeCost && <button
+          type="button"
+          onClick={() => setCostOpen((open) => !open)}
+          aria-pressed={costOpen}
+          aria-label={costOpen ? 'Hide buying prices' : 'Show buying prices'}
+          title="Buying price"
+          className={`ml-1 shrink-0 rounded-lg border p-1.5 cursor-pointer ${costOpen ? 'border-[#155b4b] bg-[#eaf3e7] text-[#155b4b]' : 'border-transparent text-[#c3cdc6] hover:text-[#718078]'}`}
+        >
+          <Eye size={15} />
+        </button>}
       </div>
 
       {saleItems.length ? (
@@ -100,6 +123,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
                   : Number(neededByProduct.get(item.productId) || 0) > Number(item.availableQuantity)
                     ? <small className="mt-0.5 block text-xs font-semibold text-red-700">Only {Number(item.availableQuantity)} available, cart has {Number(neededByProduct.get(item.productId))}.</small>
                     : <small className="mt-0.5 block text-xs text-[#718078]">Available: {Number(item.availableQuantity)}{item.productType === 'tan' ? ' Tan' : ''}</small>}
+                {costOpen && <small className="mt-0.5 block text-xs font-semibold text-[#8a5a12]">Bought for Rs. {lineCost(item, products).toLocaleString()}</small>}
               </div>
 
               <div className="flex flex-wrap items-center justify-start gap-3 self-start max-w-full">
@@ -284,6 +308,13 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
           <span>Sale subtotal</span>
           <strong className="font-bold">Rs. {subtotal.toLocaleString()}</strong>
         </div>
+
+        {costOpen && <div className="rounded-lg bg-[#fdf8ef] px-3 py-2 text-xs font-semibold text-[#8a5a12]">
+          <div className="flex justify-between"><span>Bought for</span><strong>Rs. {buyingTotal.toLocaleString()}</strong></div>
+          {/* What the bill earns if it is settled as it stands, discount and returns included. */}
+          <div className="flex justify-between mt-0.5"><span>Profit at this price</span><strong>Rs. {(settlementBalance - buyingTotal).toLocaleString()}</strong></div>
+          {costUnknown && <p className="mt-1 font-medium">An item has no buying price recorded, so the profit is higher than it looks.</p>}
+        </div>}
 
         <div className="flex flex-col gap-1.5">
           <label className="text-xs sm:text-sm font-semibold text-[#29443b]">
