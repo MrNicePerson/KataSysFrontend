@@ -123,3 +123,17 @@ test('the order is built like a delivery: type on the left, the item joins the l
     assert.ok(html.includes(label), label)
   }
 })
+
+test('the order form asks for the same details a delivery does, Suit or Tan', () => {
+  const html = render({ suppliers: [{ id: 's1', name: 'Milli Fashion' }], orders: [], tanTypes: [{ id: 't1', name: 'Cutdana' }] })
+  // Receive stock takes either kind, so an order has to be able to say which it is.
+  assert.ok(html.includes('Kind of stock'), 'the Suit / Tan choice')
+  assert.ok(html.includes('>Suit<') && html.includes('>Tan<'))
+  for (const label of ['Brand name (optional)', 'Season', 'Sale price', 'Cost per suit']) {
+    assert.ok(html.includes(label), label)
+  }
+  // The form opens on Suit, so the Tan fields and the list of saved Tan types stay out of
+  // the way until Tan is chosen.
+  assert.ok(!html.includes('Meters per Tan'), 'Tan fields are hidden for a Suit')
+  assert.ok(!html.includes('Cutdana'), 'and so is the Tan type list')
+})

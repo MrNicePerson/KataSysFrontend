@@ -3,7 +3,13 @@ import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
 const number = (value) => Number(value || 0)
-const blankRow = () => ({ key: crypto.randomUUID(), mode: 'new', productId: '', productName: '', code: '', unit: 'Thaan', orderedQty: '', unitPrice: '' })
+// The same details Receive stock asks for. An order that carries less would build a stock
+// product with no season, no brand or no Tan length on the day the goods arrive.
+const blankRow = () => ({
+  key: crypto.randomUUID(), mode: 'new', productId: '', productName: '', code: '', unit: 'Thaan',
+  orderedQty: '', unitPrice: '', productType: 'suit', brandName: '', season: 'Summer', salePrice: '',
+  tanType: '', metersPerTan: '',
+})
 
 export const statusLabels = { ordered: 'Ordered', partial: 'Partly arrived', completed: 'Complete', cancelled: 'Cancelled' }
 const statusStyles = {
@@ -35,7 +41,7 @@ export function filterOrders(orders = [], { supplierId = '', status = '', search
   })
 }
 
-export default function PurchaseOrders({ suppliers = [], products = [], orders = [], banks = [], onCreate, onReceive, onUpdate, onDelete }) {
+export default function PurchaseOrders({ suppliers = [], products = [], orders = [], banks = [], tanTypes = [], onCreate, onReceive, onUpdate, onDelete }) {
   const [supplierId, setSupplierId] = useState('')
   const [expectedDate, setExpectedDate] = useState('')
   const [biltyNumber, setBiltyNumber] = useState('')
@@ -69,6 +75,12 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
   const addDraft = () => {
     if (!rowName(draft)) return setMessage('Give the item a name, or pick one from stock.')
     if (!(number(draft.orderedQty) > 0)) return setMessage('Enter how many are being ordered.')
+    // Receiving refuses a Tan without these, so the order is stopped here rather than at the
+    // moment the goods are standing in the shop.
+    if (draft.productType === 'tan') {
+      if (!draft.tanType.trim()) return setMessage('Choose the Tan type.')
+      if (!(number(draft.metersPerTan) > 0)) return setMessage('Enter how many meters are in one Tan.')
+    }
     setRows((current) => [...current, draft])
     setDraft(blankRow())
     setMessage('')
@@ -93,7 +105,11 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
         unit: row.unit.trim() || 'Thaan',
         orderedQty: number(row.orderedQty),
         unitPrice: number(row.unitPrice),
-        salePrice: picked?.salePrice,
+        salePrice: number(row.salePrice) || picked?.salePrice,
+        brandName: row.brandName.trim() || picked?.brandName,
+        season: row.season.trim() || picked?.season,
+        productType: row.productType,
+        ...(row.productType === 'tan' ? { tanType: row.tanType.trim(), metersPerTan: number(row.metersPerTan) } : {}),
       }
     })
     if (!supplierId) return setMessage('Choose the supplier this order goes to.')
@@ -179,7 +195,20 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
           <h3 className="text-xs sm:text-sm font-semibold text-[#173b32]">Item details</h3>
           {[draft].map((row) => (
             <div key={row.key} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#edf0eb] p-3">
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] lg:col-span-2">
+              <div className="sm:col-span-2 grid grid-cols-2 gap-1 rounded-xl border border-[#dfe4dc] bg-white p-1" role="group" aria-label="Kind of stock">
+                {['suit', 'tan'].map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={row.productType === kind}
+                    onClick={() => updateDraft({ productType: kind })}
+                    className={`h-9 rounded-lg text-xs font-bold capitalize cursor-pointer ${row.productType === kind ? 'bg-[#e8f2e3] text-[#155b4b]' : 'text-[#718078] hover:bg-[#f6f8f1]'}`}
+                  >
+                    {kind === 'tan' ? 'Tan' : 'Suit'}
+                  </button>
+                ))}
+              </div>
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] sm:col-span-2">
                 Item
                 {row.mode === 'existing' ? (
                   <select value={row.productId} onChange={(event) => updateDraft({ productId: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
@@ -198,19 +227,48 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                 <input value={row.code} onChange={(event) => updateDraft({ code: event.target.value })} disabled={row.mode === 'existing'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32] disabled:bg-[#f7faf5]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                Brand name (optional)
+                <input value={row.brandName} onChange={(event) => updateDraft({ brandName: event.target.value })} placeholder="e.g. Lawn Suit" className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                Season
+                <select value={row.season} onChange={(event) => updateDraft({ season: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
+                  <option value="Summer">Summer</option>
+                  <option value="Winter">Winter</option>
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                 Unit
                 <input value={row.unit} onChange={(event) => updateDraft({ unit: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
+              {row.productType === 'tan' && <>
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                  Tan type
+                  <input list="order-tan-types" value={row.tanType} onChange={(event) => updateDraft({ tanType: event.target.value })} placeholder="e.g. Cutdana" className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                  <datalist id="order-tan-types">{tanTypes.map((entry) => <option key={entry.id || entry.name} value={entry.name || entry} />)}</datalist>
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                  Meters per Tan
+                  <input type="number" min="0" step="0.01" value={row.metersPerTan} onChange={(event) => updateDraft({ metersPerTan: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                </label>
+              </>}
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                 Quantity
                 <input type="number" min="0" step="1" value={row.orderedQty} onChange={(event) => updateDraft({ orderedQty: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
-                Rate
-                <div className="flex items-center gap-2">
-                  <input type="number" min="0" step="0.01" value={row.unitPrice} onChange={(event) => updateDraft({ unitPrice: event.target.value })} className="h-10 w-full px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
-                </div>
+                {row.productType === 'tan' ? 'Buy price per Tan' : 'Cost per suit'}
+                <input type="number" min="0" step="0.01" value={row.unitPrice} onChange={(event) => updateDraft({ unitPrice: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
                 <span className="text-[11px] font-bold text-[#155b4b]">{money(rowTotal(row))}</span>
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                {row.productType === 'tan' ? 'Sale price per Tan' : 'Sale price'}
+                <input type="number" min="0" step="0.01" value={row.salePrice} onChange={(event) => updateDraft({ salePrice: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                {row.productType === 'tan' && number(row.metersPerTan) > 0 && (
+                  <span className="text-[11px] text-[#718078]">
+                    Rs. {(number(row.unitPrice) / number(row.metersPerTan)).toFixed(2)} buy · Rs. {(number(row.salePrice) / number(row.metersPerTan)).toFixed(2)} sale per meter
+                  </span>
+                )}
               </label>
             </div>
           ))}
@@ -234,7 +292,12 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                 <li key={row.key} className="rounded-xl border border-[#edf0eb] bg-white p-3 text-xs sm:text-sm text-[#12332d]">
                   <div className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words font-bold">{rowName(row) || 'Item'}
-                      <small className="block text-[11px] font-normal text-[#718078]">{row.code.trim() || 'No article code'}</small>
+                      <small className="block text-[11px] font-normal text-[#718078]">
+                        {[row.code.trim(), row.brandName.trim(), row.season.trim()].filter(Boolean).join(' · ') || 'No article code'}
+                      </small>
+                      {row.productType === 'tan' && <small className="block text-[11px] font-normal text-[#8a5a12]">
+                        Tan · {row.tanType.trim() || 'type missing'} · {number(row.metersPerTan)} m per Tan
+                      </small>}
                     </span>
                     <button
                       type="button"
