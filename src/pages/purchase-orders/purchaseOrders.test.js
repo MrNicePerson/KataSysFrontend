@@ -17,7 +17,7 @@ async function componentUrl(url) {
   return `data:text/javascript;base64,${Buffer.from(resolved).toString('base64')}`
 }
 
-const { default: PurchaseOrders, outstandingQty, orderTotal, statusLabels } =
+const { default: PurchaseOrders, outstandingQty, orderTotal, statusLabels, filterOrders } =
   await import(await componentUrl(new URL('./PurchaseOrders.jsx', import.meta.url).href))
 
 const render = (props) => renderToStaticMarkup(createElement(PurchaseOrders, props))
@@ -60,4 +60,66 @@ test('an order lists closed until it is opened, then shows every line and what a
   assert.ok(shut.includes('39'), 'the 15 still due plus the 24 untouched show as one figure')
   assert.ok(!shut.includes('Dhanak Cutdana V-114'), 'lines stay shut until View is pressed')
   assert.ok(shut.includes('View PO-0001'))
+})
+
+const sampleOrders = [
+  { id: 'o1', orderNumber: 'PO-0001', supplierId: 's1', supplier: 'Milli Fashion', status: 'ordered', biltyNumber: 'BL-77', items: [{ productName: 'Malai Print', code: 'A10' }] },
+  { id: 'o2', orderNumber: 'PO-0002', supplierId: 's2', supplier: 'Nureh', status: 'partial', items: [{ productName: 'Lawn Suit', code: 'B20' }] },
+  { id: 'o3', orderNumber: 'PO-0003', supplierId: 's1', supplier: 'Milli Fashion', status: 'completed', items: [{ productName: 'Dhanak', code: 'C30' }] },
+  // A legacy row saved before status was written is treated as still on order.
+  { id: 'o4', orderNumber: 'PO-0004', supplierId: 's2', supplier: 'Nureh', items: [{ productName: 'Khaddar', code: 'D40' }] },
+]
+const ids = (rows) => rows.map((row) => row.id)
+
+test('no filter shows every order, and the supplier filter keeps only that supplier', () => {
+  assert.deepEqual(ids(filterOrders(sampleOrders, {})), ['o1', 'o2', 'o3', 'o4'])
+  assert.deepEqual(ids(filterOrders(sampleOrders)), ['o1', 'o2', 'o3', 'o4'], 'no options at all is the same as no filter')
+  assert.deepEqual(ids(filterOrders(sampleOrders, { supplierId: 's1' })), ['o1', 'o3'])
+  // Ids arrive from a select as strings; a numeric id must still match.
+  assert.deepEqual(ids(filterOrders([{ id: 'n1', supplierId: 7 }], { supplierId: '7' })), ['n1'])
+})
+
+test('the status filter counts an order with no status as still on order', () => {
+  assert.deepEqual(ids(filterOrders(sampleOrders, { status: 'ordered' })), ['o1', 'o4'])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { status: 'completed' })), ['o3'])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { status: 'cancelled' })), [])
+})
+
+test('search looks at the order number, the bilty and the item names', () => {
+  assert.deepEqual(ids(filterOrders(sampleOrders, { search: 'PO-0002' })), ['o2'])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { search: 'bl-77' })), ['o1'], 'case does not matter')
+  assert.deepEqual(ids(filterOrders(sampleOrders, { search: 'dhanak' })), ['o3'])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { search: 'A10' })), ['o1'], 'an item code is searchable')
+  // Every word has to be found, so two words narrow instead of widening.
+  assert.deepEqual(ids(filterOrders(sampleOrders, { search: 'milli malai' })), ['o1'])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { search: '   ' })), ['o1', 'o2', 'o3', 'o4'], 'blank spaces are not a search')
+})
+
+test('filters narrow together, not instead of each other', () => {
+  assert.deepEqual(ids(filterOrders(sampleOrders, { supplierId: 's1', status: 'completed' })), ['o3'])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { supplierId: 's1', status: 'partial' })), [])
+  assert.deepEqual(ids(filterOrders(sampleOrders, { supplierId: 's2', search: 'khaddar' })), ['o4'])
+})
+
+test('the screen offers the three filters and says how many orders are shown', () => {
+  const html = render({ orders: sampleOrders, suppliers: [{ id: 's1', name: 'Milli Fashion' }, { id: 's2', name: 'Nureh' }] })
+  assert.ok(html.includes('Filter by supplier'), 'supplier filter')
+  assert.ok(html.includes('Status'), 'status filter')
+  assert.ok(html.includes('Order number, bilty or item'), 'search box')
+  assert.ok(html.includes('4 of 4 orders'), 'a count the user can read')
+  assert.ok(!html.includes('No purchase orders yet.'))
+})
+
+test('the order is built like a delivery: type on the left, the item joins the list on the right', () => {
+  const html = render({ suppliers: [{ id: 's1', name: 'Milli Fashion' }], orders: [] })
+  assert.ok(html.includes('Item details'), 'the entry form is labelled')
+  assert.ok(html.includes('Add item to order'), 'one button puts the typed item on the order')
+  assert.ok(html.includes('Items on this order'), 'the list of what has been added')
+  assert.ok(html.includes('As you add items, they will appear here.'), 'the panel says it starts empty')
+  assert.ok(html.includes('0 items'), 'the count starts at nothing')
+  // The form opens with nothing on the order, so "Add another item" no longer belongs.
+  assert.ok(!html.includes('Add another item'))
+  for (const label of ['Order value', 'Advance paid now', 'Due when the goods arrive']) {
+    assert.ok(html.includes(label), label)
+  }
 })

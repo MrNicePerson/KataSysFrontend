@@ -19,28 +19,63 @@ export const orderTotal = (rows = []) => rows.reduce((sum, row) => sum + rowTota
 // arrived broken, because damaged goods are settled with the supplier, not waited for.
 export const outstandingQty = (item) => Math.max(0, number(item.orderedQty) - number(item.receivedQty) - number(item.damagedQty))
 
+// Narrowing the list is a plain function so the rules can be checked on their own. An empty
+// filter means "everything", and the search looks at the order number, the bilty and the
+// item names, because those are what a shopkeeper remembers an order by.
+export function filterOrders(orders = [], { supplierId = '', status = '', search = '' } = {}) {
+  const terms = String(search).trim().toLowerCase().split(' ').filter(Boolean)
+  return orders.filter((order) => {
+    if (supplierId && String(order.supplierId) !== String(supplierId)) return false
+    if (status && (order.status || 'ordered') !== status) return false
+    if (!terms.length) return true
+    const haystack = [order.orderNumber, order.biltyNumber, order.supplier, order.note,
+      ...(order.items || []).map((item) => `${item.productName || ''} ${item.code || ''}`)]
+      .join(' ').toLowerCase()
+    return terms.every((term) => haystack.includes(term))
+  })
+}
+
 export default function PurchaseOrders({ suppliers = [], products = [], orders = [], banks = [], onCreate, onReceive, onUpdate, onDelete }) {
   const [supplierId, setSupplierId] = useState('')
   const [expectedDate, setExpectedDate] = useState('')
   const [biltyNumber, setBiltyNumber] = useState('')
   const [note, setNote] = useState('')
-  const [rows, setRows] = useState([blankRow()])
+  // The order is built the way a delivery is: one item is typed on the left and joins the
+  // list on the right, so what has been put on the order is always readable in one place.
+  const [rows, setRows] = useState([])
+  const [draft, setDraft] = useState(blankRow())
   const [advance, setAdvance] = useState({ cash: '', bank: '', cheque: '' })
   const [cheque, setCheque] = useState({ number: '', bank: '', issued: '', dueDate: '' })
   const [bankDetails, setBankDetails] = useState({ bankAccountId: '', bankName: '' })
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [openOrder, setOpenOrder] = useState('')
+  const [filters, setFilters] = useState({ supplierId: '', status: '', search: '' })
   const [arrivals, setArrivals] = useState({})
   const [arrivalNote, setArrivalNote] = useState({ biltyNumber: '', note: '' })
 
   const supplierProducts = products.filter((entry) => !supplierId || !entry.supplierId || entry.supplierId === supplierId)
   const total = orderTotal(rows)
   const advanceTotal = number(advance.cash) + number(advance.bank) + number(advance.cheque)
+  const visibleOrders = filterOrders(orders, filters)
 
-  const setRow = (key, changes) => setRows((current) => current.map((row) => row.key === key ? { ...row, ...changes } : row))
+  // The name shown for a line, whether it was picked from stock or typed by hand.
+  const rowName = (row) => row.mode === 'existing'
+    ? products.find((entry) => entry.id === row.productId)?.name || ''
+    : row.productName.trim()
+
+  const updateDraft = (changes) => setDraft((current) => ({ ...current, ...changes }))
+
+  const addDraft = () => {
+    if (!rowName(draft)) return setMessage('Give the item a name, or pick one from stock.')
+    if (!(number(draft.orderedQty) > 0)) return setMessage('Enter how many are being ordered.')
+    setRows((current) => [...current, draft])
+    setDraft(blankRow())
+    setMessage('')
+  }
+
   const resetForm = () => {
-    setRows([blankRow()]); setExpectedDate(''); setBiltyNumber(''); setNote('')
+    setRows([]); setDraft(blankRow()); setExpectedDate(''); setBiltyNumber(''); setNote('')
     setAdvance({ cash: '', bank: '', cheque: '' })
     setCheque({ number: '', bank: '', issued: '', dueDate: '' })
     setBankDetails({ bankAccountId: '', bankName: '' })
@@ -62,6 +97,9 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
       }
     })
     if (!supplierId) return setMessage('Choose the supplier this order goes to.')
+    // A half-typed item is easy to miss under the Add button, and placing the order without
+    // it would lose it silently.
+    if (rowName(draft) || number(draft.orderedQty) > 0) return setMessage('Press "Add item to order" for the item you have typed, or clear it.')
     if (!items.length) return setMessage('Add at least one item with a quantity.')
     if (items.some((item) => !item.productName)) return setMessage('Every line needs an item name, or pick one from stock.')
     if (advanceTotal > total) return setMessage('The advance cannot be more than the value of the order.')
@@ -136,50 +174,93 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
           </label>
         </div>
 
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
         <section className="space-y-3">
-          <h3 className="text-xs sm:text-sm font-semibold text-[#173b32]">Items ordered</h3>
-          {rows.map((row) => (
-            <div key={row.key} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 rounded-xl border border-[#edf0eb] p-3">
+          <h3 className="text-xs sm:text-sm font-semibold text-[#173b32]">Item details</h3>
+          {[draft].map((row) => (
+            <div key={row.key} className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-[#edf0eb] p-3">
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] lg:col-span-2">
                 Item
                 {row.mode === 'existing' ? (
-                  <select value={row.productId} onChange={(event) => setRow(row.key, { productId: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
+                  <select value={row.productId} onChange={(event) => updateDraft({ productId: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
                     <option value="">Choose from stock</option>
                     {supplierProducts.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}{entry.code ? ` · ${entry.code}` : ''}</option>)}
                   </select>
                 ) : (
-                  <input value={row.productName} onChange={(event) => setRow(row.key, { productName: event.target.value })} placeholder="Item name" aria-label="Item name" className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                  <input value={row.productName} onChange={(event) => updateDraft({ productName: event.target.value })} placeholder="Item name" aria-label="Item name" className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
                 )}
-                <button type="button" onClick={() => setRow(row.key, { mode: row.mode === 'existing' ? 'new' : 'existing', productId: '', productName: '' })} className="self-start text-[11px] font-bold text-[#155b4b] hover:underline cursor-pointer">
+                <button type="button" onClick={() => updateDraft({ mode: row.mode === 'existing' ? 'new' : 'existing', productId: '', productName: '' })} className="self-start text-[11px] font-bold text-[#155b4b] hover:underline cursor-pointer">
                   {row.mode === 'existing' ? 'Enter a new item instead' : 'Pick from stock instead'}
                 </button>
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                 Article code
-                <input value={row.code} onChange={(event) => setRow(row.key, { code: event.target.value })} disabled={row.mode === 'existing'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32] disabled:bg-[#f7faf5]" />
+                <input value={row.code} onChange={(event) => updateDraft({ code: event.target.value })} disabled={row.mode === 'existing'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32] disabled:bg-[#f7faf5]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                 Unit
-                <input value={row.unit} onChange={(event) => setRow(row.key, { unit: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                <input value={row.unit} onChange={(event) => updateDraft({ unit: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                 Quantity
-                <input type="number" min="0" step="1" value={row.orderedQty} onChange={(event) => setRow(row.key, { orderedQty: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                <input type="number" min="0" step="1" value={row.orderedQty} onChange={(event) => updateDraft({ orderedQty: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                 Rate
                 <div className="flex items-center gap-2">
-                  <input type="number" min="0" step="0.01" value={row.unitPrice} onChange={(event) => setRow(row.key, { unitPrice: event.target.value })} className="h-10 w-full px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
-                  {rows.length > 1 && <button type="button" aria-label="Remove this line" onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))} className="shrink-0 rounded-lg border border-[#dfe4dc] p-2 text-[#8a5a12] hover:bg-[#fdf3e3] cursor-pointer"><Trash2 size={14} /></button>}
+                  <input type="number" min="0" step="0.01" value={row.unitPrice} onChange={(event) => updateDraft({ unitPrice: event.target.value })} className="h-10 w-full px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
                 </div>
                 <span className="text-[11px] font-bold text-[#155b4b]">{money(rowTotal(row))}</span>
               </label>
             </div>
           ))}
-          <button type="button" onClick={() => setRows((current) => [...current, blankRow()])} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfe4dc] px-3 py-2 text-xs font-bold text-[#155b4b] hover:bg-[#eaf3e7] cursor-pointer">
-            <Plus size={14} /> Add another item
+          <button type="button" onClick={addDraft} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#155b4b] px-3 py-3 text-xs font-bold text-white hover:bg-[#104b3e] cursor-pointer active:scale-98">
+            <Plus size={14} /> Add item to order
           </button>
         </section>
+
+        <aside aria-label="Items on this order" className="min-w-0 h-fit rounded-2xl border border-[#e2e6df] bg-[#f7faf5] p-4 sm:p-5">
+          <div className="flex items-center justify-between gap-3 border-b border-[#edf0eb] pb-3 mb-3">
+            <h3 className="text-sm sm:text-base font-bold text-[#173b32]">Items on this order</h3>
+            <span role="status" className="rounded-md bg-[#e8f2e3] px-2.5 py-0.5 text-xs font-semibold text-[#557250]">
+              {rows.length} {rows.length === 1 ? 'item' : 'items'}
+            </span>
+          </div>
+          {rows.length === 0 ? (
+            <p className="py-6 text-center text-xs sm:text-sm text-[#718078]">As you add items, they will appear here.</p>
+          ) : (
+            <ul className="space-y-3">
+              {rows.map((row) => (
+                <li key={row.key} className="rounded-xl border border-[#edf0eb] bg-white p-3 text-xs sm:text-sm text-[#12332d]">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="min-w-0 break-words font-bold">{rowName(row) || 'Item'}
+                      <small className="block text-[11px] font-normal text-[#718078]">{row.code.trim() || 'No article code'}</small>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${rowName(row) || 'item'}`}
+                      onClick={() => setRows((current) => current.filter((entry) => entry.key !== row.key))}
+                      className="shrink-0 rounded-md p-1 text-red-600 hover:bg-red-50 cursor-pointer"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <dl className="mt-2 grid grid-cols-3 gap-2">
+                    <div><dt className="text-[11px] text-[#718078]">Quantity</dt><dd className="font-semibold">{number(row.orderedQty)} {row.unit.trim() || 'Thaan'}</dd></div>
+                    <div><dt className="text-[11px] text-[#718078]">Rate</dt><dd className="font-semibold tabular-nums">{money(row.unitPrice)}</dd></div>
+                    <div className="text-right"><dt className="text-[11px] text-[#718078]">Total</dt><dd className="font-bold tabular-nums text-[#155b4b]">{money(rowTotal(row))}</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          )}
+          <dl className="mt-4 space-y-1.5 border-t border-[#edf0eb] pt-3 text-xs sm:text-sm">
+            <div className="flex justify-between"><dt className="text-[#52645c]">Order value</dt><dd className="font-bold tabular-nums text-[#173b32]">{money(total)}</dd></div>
+            <div className="flex justify-between"><dt className="text-[#52645c]">Advance paid now</dt><dd className="font-semibold tabular-nums text-[#173b32]">{money(advanceTotal)}</dd></div>
+            <div className="flex justify-between border-t border-[#edf0eb] pt-1.5"><dt className="font-bold text-[#155b4b]">Due when the goods arrive</dt><dd className="font-bold tabular-nums text-[#155b4b]">{money(Math.max(0, total - advanceTotal))}</dd></div>
+          </dl>
+        </aside>
+        </div>
 
         <section className="space-y-3 rounded-xl border border-[#edf0eb] p-4">
           <h3 className="text-xs sm:text-sm font-semibold text-[#173b32]">Advance paid now (optional)</h3>
@@ -224,6 +305,38 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
 
       {message && <p className="p-3.5 rounded-xl bg-[#eaf3e7] text-[#155b4b] text-xs sm:text-sm font-medium mb-6" role="status">{message}</p>}
 
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-sm font-semibold text-[#173b32]">Search
+          <input
+            value={filters.search}
+            onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
+            placeholder="Order number, bilty or item"
+            className="h-11 rounded-xl border border-[#dfe4dc] bg-white px-3 font-normal text-[#173b32] focus:outline-none focus:ring-2 focus:ring-[#155b4b]"
+          />
+        </label>
+        <label className="flex w-full max-w-xs flex-col gap-1 text-sm font-semibold text-[#173b32]">Filter by supplier
+          <select
+            value={filters.supplierId}
+            onChange={(event) => setFilters((current) => ({ ...current, supplierId: event.target.value }))}
+            className="h-11 rounded-xl border border-[#dfe4dc] bg-white px-3 font-normal text-[#173b32] focus:outline-none focus:ring-2 focus:ring-[#155b4b]"
+          >
+            <option value="">All suppliers</option>
+            {suppliers.map((supplier) => <option key={supplier.id} value={String(supplier.id)}>{supplier.name}</option>)}
+          </select>
+        </label>
+        <label className="flex w-full max-w-[220px] flex-col gap-1 text-sm font-semibold text-[#173b32]">Status
+          <select
+            value={filters.status}
+            onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value }))}
+            className="h-11 rounded-xl border border-[#dfe4dc] bg-white px-3 font-normal text-[#173b32] focus:outline-none focus:ring-2 focus:ring-[#155b4b]"
+          >
+            <option value="">Every status</option>
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <span className="pb-3 text-sm text-[#718078]" aria-live="polite">{visibleOrders.length} of {orders.length} orders</span>
+      </div>
+
       <div className="w-full overflow-x-auto rounded-2xl border border-[#e2e6df] bg-white shadow-panel">
         <table className="w-full text-left text-xs sm:text-sm min-w-[800px]">
           <thead className="bg-[#f7faf5] border-b border-[#e2e6df] text-[#718078] uppercase text-[11px] font-bold tracking-wider">
@@ -238,7 +351,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
             </tr>
           </thead>
           <tbody className="divide-y divide-[#edf0eb]">
-            {orders.length ? orders.map((order) => {
+            {visibleOrders.length ? visibleOrders.map((order) => {
               const open = openOrder === order.id
               const pending = (order.items || []).reduce((sum, item) => sum + outstandingQty(item), 0)
               return <Fragment key={order.id}>
@@ -302,7 +415,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                 </td></tr>}
               </Fragment>
             }) : (
-              <tr><td colSpan="7" className="px-4 sm:px-6 py-8 text-center text-[#718078]">No purchase orders yet.</td></tr>
+              <tr><td colSpan="7" className="px-4 sm:px-6 py-8 text-center text-[#718078]">{orders.length ? 'No orders match these filters.' : 'No purchase orders yet.'}</td></tr>
             )}
           </tbody>
         </table>
