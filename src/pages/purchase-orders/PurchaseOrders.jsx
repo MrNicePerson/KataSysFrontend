@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import FormDialog from '../../components/FormDialog/FormDialog.jsx'
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
 const number = (value) => Number(value || 0)
@@ -41,7 +42,7 @@ export function filterOrders(orders = [], { supplierId = '', status = '', search
   })
 }
 
-export default function PurchaseOrders({ suppliers = [], products = [], orders = [], banks = [], tanTypes = [], onCreate, onReceive, onUpdate, onDelete }) {
+export default function PurchaseOrders({ suppliers = [], products = [], orders = [], banks = [], tanTypes = [], onCreate, onReceive, onUpdate, onDelete, onAddTanType }) {
   const [supplierId, setSupplierId] = useState('')
   const [expectedDate, setExpectedDate] = useState('')
   const [biltyNumber, setBiltyNumber] = useState('')
@@ -57,6 +58,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
   const [busy, setBusy] = useState(false)
   const [openOrder, setOpenOrder] = useState('')
   const [filters, setFilters] = useState({ supplierId: '', status: '', search: '' })
+  const [addingTanType, setAddingTanType] = useState(false)
   const [arrivals, setArrivals] = useState({})
   const [arrivalNote, setArrivalNote] = useState({ biltyNumber: '', note: '' })
 
@@ -71,6 +73,15 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
     : row.productName.trim()
 
   const updateDraft = (changes) => setDraft((current) => ({ ...current, ...changes }))
+
+  // A Tan type added here is the same record Receive stock adds, so both screens keep
+  // offering one list and the names never drift apart.
+  const saveTanType = async ({ name }) => {
+    const saved = await onAddTanType?.(String(name || '').trim())
+    if (!saved?.name) throw new Error('Could not save the Tan type.')
+    updateDraft({ tanType: saved.name })
+    setAddingTanType(false)
+  }
 
   const addDraft = () => {
     if (!rowName(draft)) return setMessage('Give the item a name, or pick one from stock.')
@@ -208,15 +219,17 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                   </button>
                 ))}
               </div>
+              {/* Receiving names a Tan product after its Tan name, so this one field is the
+                  same field under both headings. */}
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] sm:col-span-2">
-                Item
+                {row.productType === 'tan' ? 'Tan name' : 'Item'}
                 {row.mode === 'existing' ? (
                   <select value={row.productId} onChange={(event) => updateDraft({ productId: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
                     <option value="">Choose from stock</option>
                     {supplierProducts.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}{entry.code ? ` · ${entry.code}` : ''}</option>)}
                   </select>
                 ) : (
-                  <input value={row.productName} onChange={(event) => updateDraft({ productName: event.target.value })} placeholder="Item name" aria-label="Item name" className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
+                  <input value={row.productName} onChange={(event) => updateDraft({ productName: event.target.value })} placeholder={row.productType === 'tan' ? 'e.g. Premium Cotton' : 'Item name'} aria-label={row.productType === 'tan' ? 'Tan name' : 'Item name'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
                 )}
                 <button type="button" onClick={() => updateDraft({ mode: row.mode === 'existing' ? 'new' : 'existing', productId: '', productName: '' })} className="self-start text-[11px] font-bold text-[#155b4b] hover:underline cursor-pointer">
                   {row.mode === 'existing' ? 'Enter a new item instead' : 'Pick from stock instead'}
@@ -242,10 +255,17 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                 <input value={row.unit} onChange={(event) => updateDraft({ unit: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
               {row.productType === 'tan' && <>
+                {/* Chosen from the saved list, never typed, so the same Tan carries the same
+                    type name here as it does when the goods are received. */}
                 <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                   Tan type
-                  <input list="order-tan-types" value={row.tanType} onChange={(event) => updateDraft({ tanType: event.target.value })} placeholder="e.g. Cutdana" className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
-                  <datalist id="order-tan-types">{tanTypes.map((entry) => <option key={entry.id || entry.name} value={entry.name || entry} />)}</datalist>
+                  <div className="flex items-center gap-2">
+                    <select value={row.tanType} onChange={(event) => updateDraft({ tanType: event.target.value })} className="h-10 w-full px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
+                      <option value="">Choose type</option>
+                      {tanTypes.map((entry) => <option key={entry.id || entry.name} value={entry.name || entry}>{entry.name || entry}</option>)}
+                    </select>
+                    {onAddTanType && <button type="button" onClick={() => setAddingTanType(true)} className="h-10 shrink-0 rounded-lg border border-[#155b4b] px-3 text-[11px] font-bold text-[#155b4b] hover:bg-[#eaf3e7] cursor-pointer">+ Add type</button>}
+                  </div>
                 </label>
                 <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
                   Meters per Tan
@@ -253,7 +273,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                 </label>
               </>}
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
-                Quantity
+                {row.productType === 'tan' ? 'Quantity (Tan)' : 'Qty (suits)'}
                 <input type="number" min="0" step="1" value={row.orderedQty} onChange={(event) => updateDraft({ orderedQty: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
@@ -483,6 +503,15 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
           </tbody>
         </table>
       </div>
+
+      {addingTanType && (
+        <FormDialog
+          title="Add Tan type"
+          fields={[{ name: 'name', label: 'Tan type name', required: true }]}
+          onClose={() => setAddingTanType(false)}
+          onSave={saveTanType}
+        />
+      )}
     </main>
   )
 }

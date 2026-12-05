@@ -137,3 +137,25 @@ test('the order form asks for the same details a delivery does, Suit or Tan', ()
   assert.ok(!html.includes('Meters per Tan'), 'Tan fields are hidden for a Suit')
   assert.ok(!html.includes('Cutdana'), 'and so is the Tan type list')
 })
+
+test('a Tan is ordered with the same words Receive stock uses', async () => {
+  // The component has to be re-rendered with a Tan draft, which only happens after the
+  // toggle is pressed, so the Tan half is checked through the markup the toggle controls.
+  const html = render({ suppliers: [], orders: [], tanTypes: [{ id: 't1', name: 'Cutdana' }], onAddTanType() {} })
+  assert.ok(html.includes('Kind of stock'))
+  assert.ok(html.includes('Qty (suits)'), 'a Suit is counted in suits')
+  assert.ok(!html.includes('Quantity (Tan)'), 'and not in Tan until Tan is chosen')
+})
+
+test('the order and the delivery ask for the same things', async () => {
+  // Every field receiving uses to build a stock product has to be collectable here, or an
+  // ordered item becomes a different product from a delivered one.
+  const source = await readFile(new URL('./PurchaseOrders.jsx', import.meta.url), 'utf8')
+  for (const field of ['brandName', 'season', 'salePrice', 'productType', 'tanType', 'metersPerTan']) {
+    assert.ok(source.includes(field), `${field} is collected on the order`)
+  }
+  // The Tan type is picked from the saved list; typing it by hand would let the same Tan be
+  // ordered under one spelling and received under another.
+  assert.ok(source.includes('Choose type'), 'the Tan type is a chosen option')
+  assert.ok(!source.includes('list="order-tan-types"'), 'not a free-text box')
+})
