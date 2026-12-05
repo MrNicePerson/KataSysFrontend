@@ -1,6 +1,9 @@
 import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import FormDialog from '../../components/FormDialog/FormDialog.jsx'
+// The same cheque editor Receive stock uses, so an advance is written down the way a
+// delivery's payment is, and the Cheque Register sees one kind of record.
+import { ChequeDetails, chequeError, totalChequeAmount } from '../../components/NewDeliveryModal/NewDeliveryModal.jsx'
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
 const number = (value) => Number(value || 0)
@@ -56,8 +59,10 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
   // list on the right, so what has been put on the order is always readable in one place.
   const [rows, setRows] = useState([])
   const [draft, setDraft] = useState(blankRow())
-  const [advance, setAdvance] = useState({ cash: '', bank: '', cheque: '' })
-  const [cheque, setCheque] = useState({ number: '', bank: '', issued: '', dueDate: '' })
+  const [advance, setAdvance] = useState({ cash: '', bank: '' })
+  // The cheque part is whatever the cheques add up to, never a figure typed beside them, so
+  // the two can never disagree.
+  const [cheques, setCheques] = useState([])
   const [bankDetails, setBankDetails] = useState({ bankAccountId: '', bankName: '' })
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -69,7 +74,8 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
 
   const supplierProducts = products.filter((entry) => !supplierId || !entry.supplierId || entry.supplierId === supplierId)
   const total = orderTotal(rows)
-  const advanceTotal = number(advance.cash) + number(advance.bank) + number(advance.cheque)
+  const chequeTotal = totalChequeAmount(cheques)
+  const advanceTotal = number(advance.cash) + number(advance.bank) + chequeTotal
   const visibleOrders = filterOrders(orders, filters)
 
   // The name shown for a line, whether it was picked from stock or typed by hand.
@@ -104,8 +110,8 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
 
   const resetForm = () => {
     setRows([]); setDraft(blankRow()); setExpectedDate(''); setBiltyNumber(''); setNote('')
-    setAdvance({ cash: '', bank: '', cheque: '' })
-    setCheque({ number: '', bank: '', issued: '', dueDate: '' })
+    setAdvance({ cash: '', bank: '' })
+    setCheques([])
     setBankDetails({ bankAccountId: '', bankName: '' })
   }
 
@@ -135,7 +141,14 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
     if (!items.length) return setMessage('Add at least one item with a quantity.')
     if (items.some((item) => !item.productName)) return setMessage('Every line needs an item name, or pick one from stock.')
     if (advanceTotal > total) return setMessage('The advance cannot be more than the value of the order.')
-    if (number(advance.cheque) > 0 && (!cheque.number.trim() || !cheque.bank.trim())) return setMessage('A cheque advance needs the cheque number and the bank.')
+    // Each cheque is checked the same way a delivery's cheques are, and the register refuses
+    // two cheques of the same bank and number in one payment.
+    for (const [index, entry] of cheques.entries()) {
+      const problem = chequeError(entry)
+      if (problem) return setMessage(`Cheque ${index + 1}: ${problem}`)
+    }
+    const duplicates = new Set(cheques.map((entry) => `${entry.bank.trim().toLowerCase()}|${entry.number.trim().toLowerCase()}`))
+    if (duplicates.size !== cheques.length) return setMessage('Two cheques have the same number and bank.')
     if (number(advance.bank) > 0 && !bankDetails.bankName.trim()) return setMessage('Choose the bank account the advance goes from.')
 
     setBusy(true)
@@ -144,8 +157,13 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
         supplierId, items, expectedDate, biltyNumber: biltyNumber.trim(), note: note.trim(),
         ...(advanceTotal > 0 ? {
           advance: {
-            cash: number(advance.cash), bank: number(advance.bank), cheque: number(advance.cheque),
-            ...(number(advance.cheque) > 0 ? { cheques: [{ ...cheque, amount: number(advance.cheque) }] } : {}),
+            cash: number(advance.cash), bank: number(advance.bank), cheque: chequeTotal,
+            ...(chequeTotal > 0 ? {
+              cheques: cheques.map((entry) => ({
+                number: entry.number.trim(), bank: entry.bank.trim(), amount: number(entry.amount),
+                issued: entry.issued, expectedClearanceDate: entry.expectedClearanceDate || '',
+              })),
+            } : {}),
             ...(number(advance.bank) > 0 ? { bankDetails } : {}),
           },
         } : {}),
@@ -349,13 +367,21 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
         <section className="space-y-3 rounded-xl border border-[#edf0eb] p-4">
           <h3 className="text-xs sm:text-sm font-semibold text-[#173b32]">Advance paid now (optional)</h3>
           <p className="text-[11px] text-[#718078]">Leave these empty if nothing is paid yet. Cash leaves the drawer today; a cheque sits in the register until it clears.</p>
+          <p className="text-[11px] text-[#718078]">Part of it may be cash, part by bank and part in cheques; fill in whichever apply.</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {['cash', 'bank', 'cheque'].map((kind) => (
+            {['cash', 'bank'].map((kind) => (
               <label key={kind} className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] capitalize">
                 {kind}
                 <input type="number" min="0" step="0.01" value={advance[kind]} aria-label={`Advance ${kind}`} onChange={(event) => setAdvance((current) => ({ ...current, [kind]: event.target.value }))} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
               </label>
             ))}
+            {/* Read only: it is the cheques below, added up. Typing it separately is how the
+                two used to end up disagreeing. */}
+            <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+              Cheque
+              <input type="text" readOnly aria-label="Advance cheque" value={money(chequeTotal)} className="h-10 px-3 rounded-lg border border-[#dfe4dc] bg-[#f7faf5] text-sm font-semibold text-[#173b32]" />
+              <span className="text-[11px] font-normal text-[#718078]">{cheques.length} {cheques.length === 1 ? 'cheque' : 'cheques'} below</span>
+            </label>
           </div>
           {number(advance.bank) > 0 && (
             <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] max-w-sm">
@@ -366,14 +392,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
               </select>
             </label>
           )}
-          {number(advance.cheque) > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">Cheque number<input value={cheque.number} onChange={(event) => setCheque((current) => ({ ...current, number: event.target.value }))} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm" /></label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">Bank<input value={cheque.bank} onChange={(event) => setCheque((current) => ({ ...current, bank: event.target.value }))} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm" /></label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">Cheque date<input type="date" value={cheque.issued} onChange={(event) => setCheque((current) => ({ ...current, issued: event.target.value }))} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm" /></label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">Clearing date<input type="date" value={cheque.dueDate} onChange={(event) => setCheque((current) => ({ ...current, dueDate: event.target.value }))} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm" /></label>
-            </div>
-          )}
+          <ChequeDetails cheques={cheques} onChange={setCheques} />
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

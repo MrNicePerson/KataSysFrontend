@@ -176,3 +176,16 @@ test('an order saved earlier still reads with the unit it was saved with', () =>
   const opened = render({ suppliers: [], orders: [{ ...order, status: 'ordered' }] })
   assert.ok(opened.includes('View PO-0001'), 'the old order is still listed and openable')
 })
+
+test('an advance can be split, and can carry more than one cheque', () => {
+  const html = render({ suppliers: [], orders: [], banks: [{ id: 'b1', name: 'HBL' }] })
+  assert.ok(html.includes('Part of it may be cash, part by bank and part in cheques'))
+  // The cheque editor is the one Receive stock uses, so the register gets one kind of record.
+  assert.ok(html.includes('Supplier cheques'), 'the cheque editor is on the page')
+  assert.ok(html.includes('Add Another Cheque'), 'more than one cheque can be entered')
+  assert.ok(html.includes('Total Cheque Amount'))
+  // The cheque figure is the cheques added up, not a number typed beside them: an empty
+  // box would render no value at all, where a worked-out total renders as money.
+  assert.ok(html.includes('value="Rs. 0"'), 'the cheque amount is worked out, not typed')
+  assert.ok(html.includes('0 cheques below'))
+})
