@@ -34,6 +34,23 @@ export const orderTotal = (rows = []) => rows.reduce((sum, row) => sum + rowTota
 // arrived broken, because damaged goods are settled with the supplier, not waited for.
 export const outstandingQty = (item) => Math.max(0, number(item.orderedQty) - number(item.receivedQty) - number(item.damagedQty))
 
+// What stops an item joining the order, or '' when nothing does. Kept out of the component
+// so the rules can be read and tested on their own.
+export function draftProblem(draft, products = []) {
+  const name = draft.mode === 'existing'
+    ? products.find((entry) => entry.id === draft.productId)?.name || ''
+    : String(draft.productName || '').trim()
+  if (!name) return draft.mode === 'existing' ? 'Choose an item from stock.' : 'Enter the item name.'
+  if (!(number(draft.orderedQty) > 0)) return 'Enter how many are being ordered.'
+  // Receiving refuses a Tan without these, so it is stopped here rather than at the moment
+  // the goods are standing in the shop.
+  if (draft.productType === 'tan') {
+    if (!String(draft.tanType || '').trim()) return 'Choose the Tan type.'
+    if (!(number(draft.metersPerTan) > 0)) return 'Enter how many meters are in one Tan.'
+  }
+  return ''
+}
+
 // Narrowing the list is a plain function so the rules can be checked on their own. An empty
 // filter means "everything", and the search looks at the order number, the bilty and the
 // item names, because those are what a shopkeeper remembers an order by.
@@ -69,6 +86,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
   const [openOrder, setOpenOrder] = useState('')
   const [filters, setFilters] = useState({ supplierId: '', status: '', search: '' })
   const [addingTanType, setAddingTanType] = useState(false)
+  const [itemMessage, setItemMessage] = useState('')
   const [arrivals, setArrivals] = useState({})
   const [arrivalNote, setArrivalNote] = useState({ biltyNumber: '', note: '' })
 
@@ -95,14 +113,12 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
   }
 
   const addDraft = () => {
-    if (!rowName(draft)) return setMessage('Give the item a name, or pick one from stock.')
-    if (!(number(draft.orderedQty) > 0)) return setMessage('Enter how many are being ordered.')
-    // Receiving refuses a Tan without these, so the order is stopped here rather than at the
-    // moment the goods are standing in the shop.
-    if (draft.productType === 'tan') {
-      if (!draft.tanType.trim()) return setMessage('Choose the Tan type.')
-      if (!(number(draft.metersPerTan) > 0)) return setMessage('Enter how many meters are in one Tan.')
-    }
+    // The answer belongs beside the button that was pressed. It used to be written at the
+    // foot of the form, where it was out of sight and looked like a success note, so a
+    // refused item read as a button that did nothing.
+    const problem = draftProblem(draft, products)
+    setItemMessage(problem)
+    if (problem) return
     setRows((current) => [...current, draft])
     setDraft(blankRow())
     setMessage('')
@@ -110,6 +126,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
 
   const resetForm = () => {
     setRows([]); setDraft(blankRow()); setExpectedDate(''); setBiltyNumber(''); setNote('')
+    setItemMessage('')
     setAdvance({ cash: '', bank: '' })
     setCheques([])
     setBankDetails({ bankAccountId: '', bankName: '' })
@@ -311,6 +328,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
               </label>
             </div>
           ))}
+          {itemMessage && <p role="alert" className="rounded-xl border border-[#f0d9b5] bg-[#fdf3e3] px-3 py-2.5 text-xs font-semibold text-[#8a5a12]">{itemMessage}</p>}
           <button type="button" onClick={addDraft} className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#155b4b] px-3 py-3 text-xs font-bold text-white hover:bg-[#104b3e] cursor-pointer active:scale-98">
             <Plus size={14} /> Add item to order
           </button>

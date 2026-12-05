@@ -17,7 +17,7 @@ async function componentUrl(url) {
   return `data:text/javascript;base64,${Buffer.from(resolved).toString('base64')}`
 }
 
-const { default: PurchaseOrders, outstandingQty, orderTotal, statusLabels, filterOrders } =
+const { default: PurchaseOrders, outstandingQty, orderTotal, statusLabels, filterOrders, draftProblem } =
   await import(await componentUrl(new URL('./PurchaseOrders.jsx', import.meta.url).href))
 
 const render = (props) => renderToStaticMarkup(createElement(PurchaseOrders, props))
@@ -188,4 +188,40 @@ test('an advance can be split, and can carry more than one cheque', () => {
   // box would render no value at all, where a worked-out total renders as money.
   assert.ok(html.includes('value="Rs. 0"'), 'the cheque amount is worked out, not typed')
   assert.ok(html.includes('0 cheques below'))
+})
+
+const suitDraft = { mode: 'new', productName: 'Lawn Suit', orderedQty: '10', productType: 'suit' }
+
+test('an item is refused for one reason at a time, and the reason says what to do', () => {
+  assert.equal(draftProblem(suitDraft), '', 'a complete suit line is accepted')
+  assert.equal(draftProblem({ ...suitDraft, productName: '   ' }), 'Enter the item name.')
+  // The quantity being empty is the easiest one to hit: the box starts blank.
+  assert.equal(draftProblem({ ...suitDraft, orderedQty: '' }), 'Enter how many are being ordered.')
+  assert.equal(draftProblem({ ...suitDraft, orderedQty: '0' }), 'Enter how many are being ordered.')
+})
+
+test('picking from stock is judged on the product, not on the typed name', () => {
+  const products = [{ id: 'p1', name: 'Milli Velvet' }]
+  const picked = { mode: 'existing', productId: 'p1', orderedQty: '5', productType: 'suit' }
+  assert.equal(draftProblem(picked, products), '')
+  assert.equal(draftProblem({ ...picked, productId: '' }, products), 'Choose an item from stock.')
+})
+
+test('a Tan is refused until it carries what receiving will ask for', () => {
+  const tan = { ...suitDraft, productType: 'tan', tanType: '', metersPerTan: '' }
+  assert.equal(draftProblem(tan), 'Choose the Tan type.')
+  assert.equal(draftProblem({ ...tan, tanType: 'Cutdana' }), 'Enter how many meters are in one Tan.')
+  assert.equal(draftProblem({ ...tan, tanType: 'Cutdana', metersPerTan: '12' }), '')
+})
+
+test('a refused item is answered beside the button, not at the foot of the form', async () => {
+  const source = await readFile(new URL('./PurchaseOrders.jsx', import.meta.url), 'utf8')
+  // role="alert" so it is announced, and in the warning colour rather than the green that
+  // every success note uses.
+  assert.ok(source.includes('{itemMessage && <p role="alert"'), 'the item message is its own element')
+  assert.ok(source.includes('#8a5a12'), 'and it does not look like a success')
+  const messageAt = source.indexOf('{itemMessage && <p role="alert"')
+  // The button's own text also appears in a comment further up, so measure from the message.
+  const buttonAt = source.indexOf('Add item to order', messageAt)
+  assert.ok(buttonAt > messageAt && buttonAt - messageAt < 600, 'the message sits right by the button')
 })
