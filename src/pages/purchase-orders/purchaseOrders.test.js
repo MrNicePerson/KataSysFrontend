@@ -17,7 +17,7 @@ async function componentUrl(url) {
   return `data:text/javascript;base64,${Buffer.from(resolved).toString('base64')}`
 }
 
-const { default: PurchaseOrders, outstandingQty, orderTotal, statusLabels, filterOrders, draftProblem } =
+const { default: PurchaseOrders, outstandingQty, orderTotal, statusLabels, filterOrders, draftProblem, draftName } =
   await import(await componentUrl(new URL('./PurchaseOrders.jsx', import.meta.url).href))
 
 const render = (props) => renderToStaticMarkup(createElement(PurchaseOrders, props))
@@ -190,11 +190,19 @@ test('an advance can be split, and can carry more than one cheque', () => {
   assert.ok(html.includes('0 cheques below'))
 })
 
-const suitDraft = { mode: 'new', productName: 'Lawn Suit', orderedQty: '10', productType: 'suit' }
+// A delivery has no item-name box for a suit: the brand names it, or the article number.
+const suitDraft = { mode: 'new', brandName: 'Lawn Suit', code: 'LS-1', orderedQty: '10', productType: 'suit' }
+
+test('a suit is named the way a delivery names one', () => {
+  assert.equal(draftName(suitDraft), 'Lawn Suit', 'the brand names it')
+  assert.equal(draftName({ ...suitDraft, brandName: '' }), 'LS-1', 'and the article number stands in')
+  assert.equal(draftName({ ...suitDraft, productType: 'tan', productName: 'Premium Cotton' }), 'Premium Cotton')
+  assert.equal(draftName({ mode: 'existing', productId: 'p1' }, [{ id: 'p1', name: 'Milli Velvet' }]), 'Milli Velvet')
+})
 
 test('an item is refused for one reason at a time, and the reason says what to do', () => {
   assert.equal(draftProblem(suitDraft), '', 'a complete suit line is accepted')
-  assert.equal(draftProblem({ ...suitDraft, productName: '   ' }), 'Enter the item name.')
+  assert.equal(draftProblem({ ...suitDraft, brandName: '', code: '  ' }), 'Enter the article number, or a brand name.')
   // The quantity being empty is the easiest one to hit: the box starts blank.
   assert.equal(draftProblem({ ...suitDraft, orderedQty: '' }), 'Enter how many are being ordered.')
   assert.equal(draftProblem({ ...suitDraft, orderedQty: '0' }), 'Enter how many are being ordered.')
@@ -208,7 +216,8 @@ test('picking from stock is judged on the product, not on the typed name', () =>
 })
 
 test('a Tan is refused until it carries what receiving will ask for', () => {
-  const tan = { ...suitDraft, productType: 'tan', tanType: '', metersPerTan: '' }
+  const tan = { ...suitDraft, productType: 'tan', productName: 'Premium Cotton', tanType: '', metersPerTan: '' }
+  assert.equal(draftProblem({ ...tan, productName: '' }), 'Enter the Tan name.', 'a Tan is named, not branded')
   assert.equal(draftProblem(tan), 'Choose the Tan type.')
   assert.equal(draftProblem({ ...tan, tanType: 'Cutdana' }), 'Enter how many meters are in one Tan.')
   assert.equal(draftProblem({ ...tan, tanType: 'Cutdana', metersPerTan: '12' }), '')
@@ -224,4 +233,16 @@ test('a refused item is answered beside the button, not at the foot of the form'
   // The button's own text also appears in a comment further up, so measure from the message.
   const buttonAt = source.indexOf('Add item to order', messageAt)
   assert.ok(buttonAt > messageAt && buttonAt - messageAt < 600, 'the message sits right by the button')
+})
+
+test('the item form reads like a delivery: a batch number where the item name was', () => {
+  const html = render({ suppliers: [], orders: [], products: [] })
+  assert.ok(html.includes('Batch number (automatic)'), 'the batch number sits at the top')
+  assert.ok(html.includes('Given when the goods arrive'), 'and says when it will be known')
+  assert.ok(html.includes('Article / design number'), 'the same heading a delivery uses')
+  assert.ok(html.includes('Existing product (optional)'))
+  assert.ok(html.includes('Create a new stock product'))
+  // A delivery has no item-name box for a suit, and neither does this any more.
+  assert.ok(!html.includes('placeholder="Item name"'))
+  assert.ok(!html.includes('Pick from stock instead'))
 })

@@ -34,13 +34,23 @@ export const orderTotal = (rows = []) => rows.reduce((sum, row) => sum + rowTota
 // arrived broken, because damaged goods are settled with the supplier, not waited for.
 export const outstandingQty = (item) => Math.max(0, number(item.orderedQty) - number(item.receivedQty) - number(item.damagedQty))
 
+// A delivery names a suit after its brand, falling back to the article number, and names a
+// Tan after its Tan name. The order follows exactly that, so the same goods ordered here and
+// received directly end up as one product rather than two.
+export function draftName(draft, products = []) {
+  if (draft.mode === 'existing') return products.find((entry) => entry.id === draft.productId)?.name || ''
+  if (draft.productType === 'tan') return String(draft.productName || '').trim()
+  return String(draft.brandName || '').trim() || String(draft.code || '').trim()
+}
+
 // What stops an item joining the order, or '' when nothing does. Kept out of the component
 // so the rules can be read and tested on their own.
 export function draftProblem(draft, products = []) {
-  const name = draft.mode === 'existing'
-    ? products.find((entry) => entry.id === draft.productId)?.name || ''
-    : String(draft.productName || '').trim()
-  if (!name) return draft.mode === 'existing' ? 'Choose an item from stock.' : 'Enter the item name.'
+  const name = draftName(draft, products)
+  if (!name) {
+    if (draft.mode === 'existing') return 'Choose an item from stock.'
+    return draft.productType === 'tan' ? 'Enter the Tan name.' : 'Enter the article number, or a brand name.'
+  }
   if (!(number(draft.orderedQty) > 0)) return 'Enter how many are being ordered.'
   // Receiving refuses a Tan without these, so it is stopped here rather than at the moment
   // the goods are standing in the shop.
@@ -96,10 +106,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
   const advanceTotal = number(advance.cash) + number(advance.bank) + chequeTotal
   const visibleOrders = filterOrders(orders, filters)
 
-  // The name shown for a line, whether it was picked from stock or typed by hand.
-  const rowName = (row) => row.mode === 'existing'
-    ? products.find((entry) => entry.id === row.productId)?.name || ''
-    : row.productName.trim()
+  const rowName = (row) => draftName(row, products)
 
   const updateDraft = (changes) => setDraft((current) => ({ ...current, ...changes }))
 
@@ -139,7 +146,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
       const picked = row.mode === 'existing' ? products.find((entry) => entry.id === row.productId) : null
       return {
         productId: picked?.id || undefined,
-        productName: picked?.name || row.productName.trim(),
+        productName: rowName(row),
         code: picked?.code || row.code.trim(),
         unit: unitFor(row),
         orderedQty: number(row.orderedQty),
@@ -259,24 +266,29 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                   </button>
                 ))}
               </div>
-              {/* Receiving names a Tan product after its Tan name, so this one field is the
-                  same field under both headings. */}
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] sm:col-span-2">
-                {row.productType === 'tan' ? 'Tan name' : 'Item'}
-                {row.mode === 'existing' ? (
-                  <select value={row.productId} onChange={(event) => updateDraft({ productId: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
-                    <option value="">Choose from stock</option>
-                    {supplierProducts.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}{entry.code ? ` · ${entry.code}` : ''}</option>)}
-                  </select>
-                ) : (
-                  <input value={row.productName} onChange={(event) => updateDraft({ productName: event.target.value })} placeholder={row.productType === 'tan' ? 'e.g. Premium Cotton' : 'Item name'} aria-label={row.productType === 'tan' ? 'Tan name' : 'Item name'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
-                )}
-                <button type="button" onClick={() => updateDraft({ mode: row.mode === 'existing' ? 'new' : 'existing', productId: '', productName: '' })} className="self-start text-[11px] font-bold text-[#155b4b] hover:underline cursor-pointer">
-                  {row.mode === 'existing' ? 'Enter a new item instead' : 'Pick from stock instead'}
-                </button>
+              {/* A delivery shows the batch number here and never asks for an item name: a
+                  suit is named after its brand, or its article number. The order says the
+                  same thing in the same place, except that the batch is not known until the
+                  goods are actually received. */}
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                Batch number (automatic)
+                <input readOnly value="" aria-label="Batch number" placeholder="Given when the goods arrive" className="h-10 px-3 rounded-lg border border-[#dfe4dc] bg-[#f7faf5] text-sm text-[#173b32]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
-                Article code
+                Existing product (optional)
+                <select value={row.mode === 'existing' ? row.productId : ''} onChange={(event) => updateDraft({ mode: event.target.value ? 'existing' : 'new', productId: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]">
+                  <option value="">Create a new stock product</option>
+                  {supplierProducts.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}{entry.code ? ` · ${entry.code}` : ''}</option>)}
+                </select>
+              </label>
+              {row.productType === 'tan' && (
+                <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078] sm:col-span-2">
+                  Tan name
+                  <input value={row.productName} onChange={(event) => updateDraft({ productName: event.target.value })} placeholder="e.g. Premium Cotton" aria-label="Tan name" disabled={row.mode === 'existing'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32] disabled:bg-[#f7faf5]" />
+                </label>
+              )}
+              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
+                Article / design number
                 <input value={row.code} onChange={(event) => updateDraft({ code: event.target.value })} disabled={row.mode === 'existing'} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32] disabled:bg-[#f7faf5]" />
               </label>
               <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
