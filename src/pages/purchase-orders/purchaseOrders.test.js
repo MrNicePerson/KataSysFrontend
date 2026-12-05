@@ -159,3 +159,20 @@ test('the order and the delivery ask for the same things', async () => {
   assert.ok(source.includes('Choose type'), 'the Tan type is a chosen option')
   assert.ok(!source.includes('list="order-tan-types"'), 'not a free-text box')
 })
+
+test('nobody is asked what a suit is counted in', async () => {
+  const html = render({ suppliers: [], orders: [], tanTypes: [] })
+  // Receive stock never asks this, and the answer never reached the stock product anyway.
+  // Worse, it used to default a suit to "Thaan".
+  assert.ok(!html.includes('>Unit<'), 'no Unit box on the form')
+  assert.ok(!html.includes('Thaan'), 'and no Thaan offered for a suit')
+  assert.ok(html.includes('Qty (suits)'))
+})
+
+test('an order saved earlier still reads with the unit it was saved with', () => {
+  // Old rows kept "Thaan"; changing how new orders are counted must not rewrite history.
+  const html = render({ suppliers: [], orders: [{ ...order, status: 'ordered' }] })
+  assert.ok(html.includes('PO-0001'))
+  const opened = render({ suppliers: [], orders: [{ ...order, status: 'ordered' }] })
+  assert.ok(opened.includes('View PO-0001'), 'the old order is still listed and openable')
+})

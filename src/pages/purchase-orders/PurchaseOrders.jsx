@@ -7,10 +7,15 @@ const number = (value) => Number(value || 0)
 // The same details Receive stock asks for. An order that carries less would build a stock
 // product with no season, no brand or no Tan length on the day the goods arrive.
 const blankRow = () => ({
-  key: crypto.randomUUID(), mode: 'new', productId: '', productName: '', code: '', unit: 'Thaan',
+  key: crypto.randomUUID(), mode: 'new', productId: '', productName: '', code: '',
   orderedQty: '', unitPrice: '', productType: 'suit', brandName: '', season: 'Summer', salePrice: '',
   tanType: '', metersPerTan: '',
 })
+
+// Receive stock never asks what a thing is counted in: a Tan is counted in Tan and a suit in
+// suits. The order follows the same rule rather than asking again and defaulting a suit to
+// Thaan, which was never right.
+const unitFor = (row) => row.productType === 'tan' ? 'Tan' : 'suits'
 
 export const statusLabels = { ordered: 'Ordered', partial: 'Partly arrived', completed: 'Complete', cancelled: 'Cancelled' }
 const statusStyles = {
@@ -113,7 +118,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
         productId: picked?.id || undefined,
         productName: picked?.name || row.productName.trim(),
         code: picked?.code || row.code.trim(),
-        unit: row.unit.trim() || 'Thaan',
+        unit: unitFor(row),
         orderedQty: number(row.orderedQty),
         unitPrice: number(row.unitPrice),
         salePrice: number(row.salePrice) || picked?.salePrice,
@@ -250,10 +255,6 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                   <option value="Winter">Winter</option>
                 </select>
               </label>
-              <label className="flex flex-col gap-1 text-[11px] font-semibold text-[#718078]">
-                Unit
-                <input value={row.unit} onChange={(event) => updateDraft({ unit: event.target.value })} className="h-10 px-3 rounded-lg border border-[#dfe4dc] text-sm text-[#173b32]" />
-              </label>
               {row.productType === 'tan' && <>
                 {/* Chosen from the saved list, never typed, so the same Tan carries the same
                     type name here as it does when the goods are received. */}
@@ -329,7 +330,7 @@ export default function PurchaseOrders({ suppliers = [], products = [], orders =
                     </button>
                   </div>
                   <dl className="mt-2 grid grid-cols-3 gap-2">
-                    <div><dt className="text-[11px] text-[#718078]">Quantity</dt><dd className="font-semibold">{number(row.orderedQty)} {row.unit.trim() || 'Thaan'}</dd></div>
+                    <div><dt className="text-[11px] text-[#718078]">Quantity</dt><dd className="font-semibold">{number(row.orderedQty)} {unitFor(row)}</dd></div>
                     <div><dt className="text-[11px] text-[#718078]">Rate</dt><dd className="font-semibold tabular-nums">{money(row.unitPrice)}</dd></div>
                     <div className="text-right"><dt className="text-[11px] text-[#718078]">Total</dt><dd className="font-bold tabular-nums text-[#155b4b]">{money(rowTotal(row))}</dd></div>
                   </dl>
