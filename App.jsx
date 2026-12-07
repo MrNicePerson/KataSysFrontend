@@ -1,4 +1,5 @@
 import Swal from 'sweetalert2'
+import ErrorBoundary from './src/components/ErrorBoundary.jsx'
 import SyncStatus from './src/components/SyncStatus.jsx'
 import { saveWithLocalSync, readPendingQueue } from './src/api/pendingSync.js'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -456,6 +457,7 @@ export default function App() {
     <Header user={user} token={token} showNotifications={can('notifications')} canManageNotifications={can('notifications', 'manage')} menuButtonRef={menuButtonRef} onMenuClick={openNavigation} onSignOut={signOut} onViewAllNotifications={() => setCurrentPage('notifications')} onOpenNotification={openNotification} />
     {operationError && <div className="mx-auto max-w-[1680px] px-4 sm:px-6 lg:px-12 pt-4"><p className="p-3 rounded-lg bg-red-50 text-red-700 text-sm" role="alert">{operationError}</p></div>}
     {syncEnabled && <SyncStatus owner={user.id} token={token} onRecovered={async () => { await refreshWorkspace(token); setSyncRevision((value) => value + 1) }} />}
+    <ErrorBoundary>
     <Suspense key={syncRevision} fallback={<main className="min-h-[55vh] grid place-items-center text-[#52645c]">Loading page…</main>}>
     {activePage === 'notifications' ? <NotificationsPage token={token} canManage={can('notifications', 'manage')} onOpenNotification={openNotification} />
       : activePage === 'bill-receipt' && currentReceipt ? <BillReceipt bill={currentReceipt} products={database.products} onClose={() => navigateTo(receiptReturnPage)} />
@@ -478,6 +480,7 @@ export default function App() {
       : !editingBillId && !saleDay.canCreateSale ? <SaleAccessGate status={saleDay} onOpenDailyOpening={openDailyOpening} />
       : <NewSale businessDate={saleDay.date} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} />}
     </Suspense>
+    </ErrorBoundary>
     <Footer />
     {currentStatement && <AccountStatement type={currentStatement.type} statement={currentStatement.statement} products={database.products} onClose={() => setCurrentStatement(null)} />}
     {isSidebarOpen && <Sidebar activePage={activePage} permissions={user.permissions} role={user.role} onClose={() => closeNavigation()} onNavigate={(page) => { navigateTo(page); closeNavigation(true) }} />}
