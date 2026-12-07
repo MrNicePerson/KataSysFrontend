@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiRequest } from '../../api/client.js'
+import ReportCards from '../../components/ReportCards/ReportCards.jsx'
 import ReportStats from '../../components/ReportStats/ReportStats.jsx'
 import SalesBySupplier from '../../components/SalesBySupplier/SalesBySupplier.jsx'
 import IncomeSpending from '../../components/IncomeSpending/IncomeSpending.jsx'
@@ -102,6 +103,12 @@ export default function Reports({ bills = [], customers = [], database, token, p
       </div>
 
       {!canFinancialReports && <p className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Financial report details are restricted for this account.</p>}
+
+      {/* These cards always read today and this month, whatever the period picker says: they
+          are the figures the counter wants at a glance, not a view of a chosen range. */}
+      {canFinancialReports && <ReportCards database={database} today={today} monthStart={monthStart} />}
+
+      {canFinancialReports && <h2 className="text-[#173b32] text-lg sm:text-xl font-bold mb-3">For the chosen period</h2>}
       {canFinancialReports && <ReportStats database={financialReportDatabase} />}
 
       {canFinancialReports && <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 my-6">
