@@ -68,6 +68,7 @@ export function periodFigures(database = {}, from = '', to = '') {
   const returns = period.returns || []
   const totals = calculateBusinessTotals({
     sales, returns: period.returns || [], expenses: period.expenses || [],
+    products: database.products || [],
   })
 
   const received = moneyByMethod(payments, 'customer-payment')
