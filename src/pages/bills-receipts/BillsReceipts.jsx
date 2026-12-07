@@ -159,7 +159,7 @@ function ReviewEditBillDialog({ bill, products, onClose, onUpdateBill, onUpdateR
   )
 }
 
-export default function BillsReceipts({ bills = [], customers = [], products = [], cheques = [], onNewSale, onReturn, onViewInvoice, onUpdateReceipt, onUpdateBill, onEditBill }) {
+export default function BillsReceipts({ bills = [], customers = [], products = [], cheques = [], returns = [], onNewSale, onReturn, onViewInvoice, onUpdateReceipt, onUpdateBill, onEditBill }) {
   const [query, setQuery] = useState('')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
@@ -265,6 +265,7 @@ export default function BillsReceipts({ bills = [], customers = [], products = [
       <BillsTable
         bills={filteredBills}
         products={products}
+        returns={returns}
         onReturn={onReturn}
         onViewBill={onViewInvoice || setViewingBill}
         onReviewBill={(bill) => {

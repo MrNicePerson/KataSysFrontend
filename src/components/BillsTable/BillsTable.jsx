@@ -1,7 +1,21 @@
 import { useState } from 'react'
 import BillReceipt from '../../pages/bill-receipt/BillReceipt.jsx'
 
-export default function BillsTable({ bills = [], products = [], onReturn, onReviewBill, onViewBill }) {
+function paymentLabel(bill) {
+  const p = bill.payments || {}
+  const parts = []
+  if (Number(p.cash || 0) > 0) parts.push('Cash')
+  if (Number(p.bank || p.bankTransfer || 0) > 0) parts.push('Bank')
+  if (Number(p.cheque || 0) > 0) parts.push('Cheque')
+  if (Number(bill.due || 0) > 0) parts.push('Khata')
+  return parts.join(' + ') || '—'
+}
+
+function billReturns(bill, returns) {
+  return returns.filter((entry) => entry.saleId === bill.id).reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
+}
+
+export default function BillsTable({ bills = [], products = [], returns = [], onReturn, onReviewBill, onViewBill }) {
   const [localViewingBill, setLocalViewingBill] = useState(null)
 
   const displayedBills = bills
@@ -23,6 +37,8 @@ export default function BillsTable({ bills = [], products = [], onReturn, onRevi
               <th className="px-4 sm:px-6 py-3.5">Total</th>
               <th className="px-4 sm:px-6 py-3.5">Paid</th>
               <th className="px-4 sm:px-6 py-3.5">Due at sale</th>
+              <th className="px-4 sm:px-6 py-3.5">Payment</th>
+              <th className="px-4 sm:px-6 py-3.5">Returns</th>
               <th className="px-4 sm:px-6 py-3.5 text-right" aria-label="Actions">Actions</th>
             </tr>
           </thead>
@@ -43,6 +59,14 @@ export default function BillsTable({ bills = [], products = [], onReturn, onRevi
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-red-700 font-medium">
                     Rs. {Number(bill.due || 0).toLocaleString()}
+                  </td>
+                  <td className="px-4 sm:px-6 py-4 text-[#718078] text-xs">
+                    {paymentLabel(bill)}
+                  </td>
+                  <td className="px-4 sm:px-6 py-4 font-medium">
+                    {billReturns(bill, returns) > 0
+                      ? <span className="text-amber-700">Rs. {billReturns(bill, returns).toLocaleString()}</span>
+                      : <span className="text-[#c0c8c3]">—</span>}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-2">
@@ -69,7 +93,7 @@ export default function BillsTable({ bills = [], products = [], onReturn, onRevi
               ))
             ) : (
               <tr>
-                <td colSpan="7" className="px-4 sm:px-6 py-10 text-center text-[#718078]">
+                <td colSpan="9" className="px-4 sm:px-6 py-10 text-center text-[#718078]">
                   No bills match this search.
                 </td>
               </tr>
