@@ -14,15 +14,27 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
         <article key={card.key} className={`rounded-2xl border p-5 sm:p-6 shadow-panel ${tones[card.tone] || tones.green}`}>
           <p className="text-[11px] font-bold uppercase tracking-[2px] opacity-70">{card.label}</p>
 
-          <p className="mt-3 text-[11px] font-bold uppercase tracking-wider opacity-60">Today</p>
-          <p className="text-2xl sm:text-3xl font-bold tabular-nums break-words">{card.day}</p>
-          <p className="mt-0.5 text-[11px] opacity-70">{card.dayNote}</p>
+          {card.standing ? (
+            // A balance has no day and no month: showing it under "Today" would read as
+            // money that moved today, which it is not.
+            <>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-wider opacity-60">Right now</p>
+              <p className="text-2xl sm:text-3xl font-bold tabular-nums break-words">{card.value}</p>
+              <p className="mt-0.5 text-[11px] opacity-70">{card.note}</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-wider opacity-60">Today</p>
+              <p className="text-2xl sm:text-3xl font-bold tabular-nums break-words">{card.day}</p>
+              <p className="mt-0.5 text-[11px] opacity-70">{card.dayNote}</p>
 
-          <div className="mt-4 border-t pt-3 border-current/15">
-            <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">This month</p>
-            <p className="text-lg sm:text-xl font-bold tabular-nums break-words">{card.month}</p>
-            <p className="mt-0.5 text-[11px] opacity-70">{card.monthNote}</p>
-          </div>
+              <div className="mt-4 border-t pt-3 border-current/15">
+                <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">This month</p>
+                <p className="text-lg sm:text-xl font-bold tabular-nums break-words">{card.month}</p>
+                <p className="mt-0.5 text-[11px] opacity-70">{card.monthNote}</p>
+              </div>
+            </>
+          )}
 
           {card.hint && <p className="mt-3 text-[11px] leading-snug opacity-60">{card.hint}</p>}
         </article>

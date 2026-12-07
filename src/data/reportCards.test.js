@@ -21,12 +21,13 @@ const shop = {
 const cards = reportCards(shop, '2026-12-07', '2026-12-01')
 const card = (key) => cards.find((entry) => entry.key === key)
 
-test('every figure the counter asked for has a card of its own', () => {
-  assert.deepEqual(cards.map((entry) => entry.key), [
-    'sales', 'profit', 'expenses', 'received', 'paid', 'credit', 'cheques-in', 'cheques-out',
-  ])
+test('every card is labelled and carries its figures as money', () => {
   for (const entry of cards) {
     assert.ok(entry.label, 'each card is labelled')
+    if (entry.standing) {
+      assert.ok(entry.value.startsWith('Rs. '), `${entry.key} shows one standing figure`)
+      continue
+    }
     assert.ok(entry.day.startsWith('Rs. '), `${entry.key} shows today as money`)
     assert.ok(entry.month.startsWith('Rs. '), `${entry.key} shows the month as money`)
   }
@@ -73,6 +74,61 @@ test('credit and cheques are marked as money that is not in hand', () => {
 
 test('a shop with nothing recorded still shows a full set of cards at zero', () => {
   const empty = reportCards({}, '2026-12-07', '2026-12-01')
-  assert.equal(empty.length, 8)
-  for (const entry of empty) assert.equal(entry.day, 'Rs. 0', entry.key)
+  assert.equal(empty.length, 13)
+  for (const entry of empty) assert.equal(entry.standing ? entry.value : entry.day, 'Rs. 0', entry.key)
+})
+
+const fullShop = {
+  ...shop,
+  purchases: [{ id: 'pur1', date: '2026-12-07', total: 300000, paid: 100000, due: 200000 }],
+  supplierReturns: [{ id: 'sr1', date: '2026-12-07', amount: 12000 }],
+  returns: [{ id: 'r1', date: '2026-12-07', amount: 3000, refundType: 'cash' }],
+  sales: shop.sales.map((sale) => sale.id === 's1' ? { ...sale, discount: 900 } : sale),
+  customers: [{ id: 'c1', balance: 40000 }, { id: 'c2', balance: -500 }],
+  suppliers: [{ id: 'su1', balance: 850000 }],
+}
+const fullCards = reportCards(fullShop, '2026-12-07', '2026-12-01')
+const fullCard = (key) => fullCards.find((entry) => entry.key === key)
+
+test('nothing the counter reads is left without a card', () => {
+  assert.deepEqual(fullCards.map((entry) => entry.key), [
+    'sales', 'profit', 'expenses', 'received', 'paid', 'credit',
+    'cheques-in', 'cheques-out', 'stock-in', 'returns', 'discounts',
+    'receivable', 'payable',
+  ])
+})
+
+test('stock that arrived says what it added to the khata, not what it cost in cash', () => {
+  assert.equal(fullCard('stock-in').day, 'Rs. 300,000')
+  assert.equal(fullCard('stock-in').dayNote, 'Rs. 200,000 added to the supplier khata')
+  // The part paid on the spot is already in the supplier card; the wording must stop it
+  // being added twice by eye.
+  assert.match(fullCard('stock-in').hint, /already counted under money paid to suppliers/i)
+})
+
+test('returns and discount are reported as money given back and given away', () => {
+  assert.equal(fullCard('returns').day, 'Rs. 3,000')
+  assert.equal(fullCard('returns').dayNote, 'Rs. 3,000 refunded in cash · Rs. 0 off the khata')
+  assert.equal(fullCard('discounts').day, 'Rs. 900')
+  assert.equal(fullCard('discounts').dayNote, 'On 1 bill')
+})
+
+test('the two khata cards stand on their own, with no day or month', () => {
+  for (const key of ['receivable', 'payable']) {
+    const entry = fullCard(key)
+    assert.equal(entry.standing, true, `${key} is a balance, not a period`)
+    assert.equal(entry.day, undefined, `${key} has no today`)
+    assert.equal(entry.month, undefined, `${key} has no month`)
+    assert.match(entry.hint, /right now/i)
+  }
+  assert.equal(fullCard('receivable').value, 'Rs. 40,000')
+  assert.equal(fullCard('receivable').note, '1 customer with a balance')
+  assert.equal(fullCard('payable').value, 'Rs. 850,000')
+})
+
+test('a supplier paid ahead of the goods is called out rather than hidden', () => {
+  const withAdvance = reportCards({ ...fullShop, suppliers: [{ id: 's1', balance: 850000 }, { id: 's2', balance: -25000 }] }, '2026-12-07', '2026-12-01')
+  const payable = withAdvance.find((entry) => entry.key === 'payable')
+  assert.equal(payable.value, 'Rs. 850,000', 'the advance does not quietly reduce what is owed')
+  assert.match(payable.note, /Rs\. 25,000 paid in advance/)
 })

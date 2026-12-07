@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inPeriod, narrowToPeriod, periodFigures } from './reportSummary.js'
+import { inPeriod, narrowToPeriod, periodFigures, standingBalances } from './reportSummary.js'
 
 // One day's trading, written the way the app writes it. A bill's cash and bank each leave a
 // payment row of their own; a cheque leaves none and waits in the register instead.
@@ -140,4 +140,65 @@ test('an empty shop reports zeros rather than failing', () => {
   assert.equal(empty.supplierOut.total, 0)
   assert.equal(empty.chequesIn.total, 0)
   assert.equal(empty.creditGiven, 0)
+})
+
+// Everything else the counter reads off the same day: what arrived, what came back, what was
+// given away in discount, and what the khatas stand at.
+
+const trading = {
+  ...shop,
+  purchases: [
+    { id: 'pur-1', date: '2026-12-07', total: 300000, paid: 100000, due: 200000 },
+    { id: 'pur-old', date: '2026-11-15', total: 900000, paid: 0, due: 900000 },
+  ],
+  supplierReturns: [{ id: 'sr1', date: '2026-12-07', amount: 12000 }],
+  returns: [
+    { id: 'r1', date: '2026-12-07', amount: 3000, refundType: 'cash' },
+    { id: 'r2', date: '2026-12-07', amount: 7000, refundType: 'khata' },
+  ],
+  sales: shop.sales.map((sale) => sale.id === 'sale-1' ? { ...sale, discount: 500 } : sale),
+  customers: [
+    { id: 'c1', name: 'Ali', balance: 40000 },
+    { id: 'c2', name: 'Khan', balance: 0 },
+    { id: 'c3', name: 'Shan', balance: -1500 },
+  ],
+  suppliers: [
+    { id: 'su1', name: 'Milli', balance: 850000 },
+    { id: 'su2', name: 'Nureh', balance: -25000 },
+  ],
+}
+
+test('stock that arrived is reported with what it left on the khata', () => {
+  const day = periodFigures(trading, '2026-12-07', '2026-12-07')
+  assert.equal(day.stockIn.total, 300000, 'November stays out')
+  assert.equal(day.stockIn.paid, 100000)
+  assert.equal(day.stockIn.due, 200000)
+  assert.equal(day.stockIn.count, 1)
+  assert.equal(day.stockReturned, 12000, 'goods sent back to the supplier')
+})
+
+test('customer returns are split by how the money went back', () => {
+  const day = periodFigures(trading, '2026-12-07', '2026-12-07')
+  assert.equal(day.returns.total, 10000)
+  assert.equal(day.returns.cash, 3000)
+  assert.equal(day.returns.khata, 7000, 'a khata return is not money out of the drawer')
+  assert.equal(day.returns.count, 2)
+})
+
+test('discount given is read off the bills of the day', () => {
+  assert.equal(periodFigures(trading, '2026-12-07', '2026-12-07').discounts, 500)
+  assert.equal(periodFigures(trading, '2026-12-01', '2026-12-31').discounts, 500)
+  assert.equal(periodFigures(shop, '2026-12-07', '2026-12-07').discounts, 0, 'no discount recorded is zero, not missing')
+})
+
+test('what is owed is counted as it stands, with advances kept separate', () => {
+  const standing = standingBalances(trading)
+  assert.equal(standing.receivable, 40000, 'a customer in credit does not reduce what others owe')
+  assert.equal(standing.receivableFrom, 1)
+  assert.equal(standing.payable, 850000)
+  assert.equal(standing.payableTo, 1)
+  assert.equal(standing.supplierAdvance, 25000, 'money paid ahead of the goods')
+  const empty = standingBalances({})
+  assert.equal(empty.receivable, 0)
+  assert.equal(empty.payable, 0)
 })

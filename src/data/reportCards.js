@@ -1,4 +1,4 @@
-import { periodFigures } from './reportSummary.js'
+import { periodFigures, standingBalances } from './reportSummary.js'
 
 const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 
@@ -7,6 +7,7 @@ const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}
 export function reportCards(database, today, monthStart) {
   const day = periodFigures(database, today, today)
   const month = periodFigures(database, monthStart, today)
+  const standing = standingBalances(database)
   const split = (figures) => `Cash ${money(figures.cash)} · Bank ${money(figures.bank)}`
   return [
     {
@@ -60,6 +61,41 @@ export function reportCards(database, today, monthStart) {
       day: money(day.chequesOut.total), month: money(month.chequesOut.total),
       dayNote: `${money(day.chequesOut.pending)} still to clear`,
       monthNote: `${money(month.chequesOut.pending)} still to clear`,
+    },
+    {
+      key: 'stock-in', label: 'Stock received', tone: 'blue',
+      day: money(day.stockIn.total), month: money(month.stockIn.total),
+      dayNote: `${money(day.stockIn.due)} added to the supplier khata`,
+      monthNote: `${money(month.stockIn.due)} added to the supplier khata`,
+      hint: 'What the goods were worth as they arrived. The part paid on the spot is already counted under money paid to suppliers.',
+    },
+    {
+      key: 'returns', label: 'Customer returns', tone: 'amber',
+      day: money(day.returns.total), month: money(month.returns.total),
+      dayNote: `${money(day.returns.cash)} refunded in cash · ${money(day.returns.khata)} off the khata`,
+      monthNote: `${money(month.returns.cash)} refunded in cash · ${money(month.returns.khata)} off the khata`,
+    },
+    {
+      key: 'discounts', label: 'Discount given', tone: 'amber',
+      day: money(day.discounts), month: money(month.discounts),
+      dayNote: `On ${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'}`,
+      monthNote: `On ${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'}`,
+    },
+    // The last two are not a period at all. A balance is whatever it is right now, so these
+    // carry one figure instead of today and the month.
+    {
+      key: 'receivable', label: 'Customers owe the shop', tone: 'amber', standing: true,
+      value: money(standing.receivable),
+      note: `${standing.receivableFrom} ${standing.receivableFrom === 1 ? 'customer' : 'customers'} with a balance`,
+      hint: 'As things stand right now, not for a day or a month.',
+    },
+    {
+      key: 'payable', label: 'The shop owes suppliers', tone: 'amber', standing: true,
+      value: money(standing.payable),
+      note: standing.supplierAdvance > 0
+        ? `${standing.payableTo} ${standing.payableTo === 1 ? 'supplier' : 'suppliers'} · ${money(standing.supplierAdvance)} paid in advance`
+        : `${standing.payableTo} ${standing.payableTo === 1 ? 'supplier' : 'suppliers'} with a balance`,
+      hint: 'As things stand right now, not for a day or a month.',
     },
   ]
 }
