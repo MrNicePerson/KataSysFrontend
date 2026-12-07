@@ -57,8 +57,10 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
                   <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-medium">
                     Rs. {Number(bill.paid || 0).toLocaleString()}
                   </td>
-                  <td className="px-4 sm:px-6 py-4 text-red-700 font-medium">
-                    Rs. {Number(bill.due || 0).toLocaleString()}
+                  <td className="px-4 sm:px-6 py-4 font-medium">
+                    {Number(bill.due || 0) > 0
+                      ? <span className="text-red-700">Rs. {Number(bill.due).toLocaleString()}</span>
+                      : <span className="text-[#c0c8c3]">—</span>}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078] text-xs">
                     {paymentLabel(bill)}
