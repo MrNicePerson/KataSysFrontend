@@ -1,4 +1,4 @@
-import { calculateBusinessTotals } from './businessLogic.js'
+import { calculateBusinessTotals, financialPeriodDatabase } from './businessLogic.js'
 
 // The figures behind the report cards, for one stretch of dates.
 //
@@ -66,8 +66,9 @@ export function periodFigures(database = {}, from = '', to = '') {
   const cheques = period.cheques || []
   const purchases = period.purchases || []
   const returns = period.returns || []
+  const normalized = financialPeriodDatabase(database, from, to)
   const totals = calculateBusinessTotals({
-    sales, returns: period.returns || [], expenses: period.expenses || [],
+    sales: normalized.sales, returns: normalized.returns, expenses: normalized.expenses || [],
     products: database.products || [],
   })
 
