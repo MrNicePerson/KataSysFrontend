@@ -402,7 +402,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
           key: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`,
         }
       }
-      const isWalkIn = !selectedCustomer || selectedCustomerId === 'walk-in'
+      const isWalkIn = selectedCustomerId === 'walk-in' || (!selectedCustomer && !selectedCustomerId)
       const savedCustomerName = selectedCustomer?.name || customerName.trim() || 'Walk-in customer'
       const walkInCustomerDetails = isWalkIn ? { name: savedCustomerName, phone: phone.trim(), address: address.trim() } : null
       const saved = await onSaveBill({ ...bill, paymentPromises: promises, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), customerId: isWalkIn ? null : selectedCustomerId, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: phone, customerAddress: address })
