@@ -667,16 +667,22 @@ export function calculateBankBalanceSummary(database, date) {
   return { date, accounts, previousTotal: total('previousBalance'), expectedTotal: total('expectedBalance'), currentTotal: total('currentBalance') }
 }
 
+function buildProductCostLookup(products) {
+  const map = new Map((products || []).map((p) => [p.id, Number(p.averageCost || 0)]))
+  return (id) => map.get(id) || 0
+}
+
 export function calculateDailyProfit(database, date) {
   const dateOnly = (value) => String(value || '').slice(0, 10)
+  const productCost = buildProductCostLookup(database.products)
   const { sales, returns } = financialPeriodDatabase(database, date, date)
   const revenue = sales.reduce((sum, sale) => sum + Number(sale.total ?? sale.totalAmount ?? 0), 0)
   const saleCost = sales.reduce((sum, sale) => sum + (sale.items || []).reduce((itemSum, item) => {
-    const cost = Number(item.unitCostAtSale ?? item.costPrice ?? 0)
+    const cost = Number(item.unitCostAtSale ?? item.costPrice ?? 0) || productCost(item.productId)
     return itemSum + (item.isReturn && item.returnCondition === 'sellable' ? -1 : 1) * Number(item.quantity || 0) * cost
   }, 0), 0)
   const returnAmount = returns.reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
-  const returnedSellableCost = returns.filter((entry) => ['sellable', 'Sellable stock'].includes(entry.condition)).reduce((sum, entry) => sum + Number(entry.quantity || 0) * Number(entry.unitCostAtSale || 0), 0)
+  const returnedSellableCost = returns.filter((entry) => ['sellable', 'Sellable stock'].includes(entry.condition)).reduce((sum, entry) => sum + Number(entry.quantity || 0) * (Number(entry.unitCostAtSale || 0) || productCost(entry.productId)), 0)
   const expenses = (database.expenses || []).filter((entry) => dateOnly(entry.date) === date).reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
   const netSales = revenue - returnAmount
   const costOfGoods = saleCost - returnedSellableCost
@@ -697,6 +703,7 @@ export function financialPeriodDatabase(database, from = '', to = '') {
 }
 
 export function calculateBusinessTotals(database) {
+  const productCost = buildProductCostLookup(database.products)
   const getGrossBilled = (sale) => Number(sale.subtotal ?? (sale.items || []).filter((item) => !item.isReturn).reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.quantity || 0) * Number(item.unitPrice ?? item.price ?? 0)), 0))
   const getDiscount = (sale) => Number(sale.discount || 0)
   const getBillReturns = (sale) => Number(sale.returnTotal || 0)
@@ -709,9 +716,9 @@ export function calculateBusinessTotals(database) {
   const netSales = database.sales.reduce((sum, sale) => sum + getNetBill(sale), 0) - separateReturnAmount
   const billCost = database.sales.reduce((sum, sale) => sum + (sale.items || []).reduce((subtotal, item) => {
     const direction = item.isReturn && item.returnCondition === 'sellable' ? -1 : 1
-    return subtotal + direction * Number(item.quantity || 0) * Number(item.unitCostAtSale || 0)
+    return subtotal + direction * Number(item.quantity || 0) * (Number(item.unitCostAtSale || 0) || productCost(item.productId))
   }, 0), 0)
-  const separateSellableReturnCost = returnsProcessedSeparately.filter((entry) => entry.condition === 'sellable' || entry.condition === 'Sellable stock').reduce((sum, entry) => sum + Number(entry.quantity || 0) * Number(entry.unitCostAtSale || 0), 0)
+  const separateSellableReturnCost = returnsProcessedSeparately.filter((entry) => entry.condition === 'sellable' || entry.condition === 'Sellable stock').reduce((sum, entry) => sum + Number(entry.quantity || 0) * (Number(entry.unitCostAtSale || 0) || productCost(entry.productId)), 0)
   const costOfGoods = billCost - separateSellableReturnCost
   const expenses = database.expenses.reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
   return {
