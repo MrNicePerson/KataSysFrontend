@@ -65,8 +65,8 @@ test('money in and money out are separate cards, each split by cash and bank', (
 
 test('credit and cheques are marked as money that is not in hand', () => {
   assert.equal(card('credit').day, 'Rs. 4,000')
-  assert.equal(card('credit').dayNote, '1 bill left unpaid')
-  assert.match(card('credit').hint, /not money in hand/i)
+  assert.equal(card('credit').dayNote, 'Bills Rs. 4,000 · Returns Rs. 0')
+  assert.match(card('credit').hint, /khata credit/i)
   assert.equal(card('cheques-in').day, 'Rs. 25,000')
   assert.equal(card('cheques-in').dayNote, 'Rs. 25,000 still to clear')
   assert.match(card('cheques-in').hint, /until it clears/i)

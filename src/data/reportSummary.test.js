@@ -73,8 +73,10 @@ test('the day adds up its sales, its cost and what it earned', () => {
   assert.equal(day.netResult, 5800, 'what is left after the cost of the goods and the day\'s expenses')
 })
 
-test('credit is what the bills left on the khata', () => {
+test('credit is what the bills left on the khata plus khata returns', () => {
   const day = today()
+  assert.equal(day.creditFromBills, 4000)
+  assert.equal(day.creditFromReturns, 0, 'no khata returns in the base shop')
   assert.equal(day.creditGiven, 4000)
   assert.equal(day.creditBills, 1, 'only one of the two bills was left part-paid')
 })

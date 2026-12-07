@@ -45,9 +45,9 @@ export function reportCards(database, today, monthStart) {
     {
       key: 'credit', label: 'Credit given', tone: 'amber',
       day: money(day.creditGiven), month: money(month.creditGiven),
-      dayNote: `${day.creditBills} ${day.creditBills === 1 ? 'bill' : 'bills'} left unpaid`,
-      monthNote: `${month.creditBills} ${month.creditBills === 1 ? 'bill' : 'bills'} left unpaid`,
-      hint: 'What the bills left on the khata. It is not money in hand.',
+      dayNote: `Bills ${money(day.creditFromBills)} · Returns ${money(day.creditFromReturns)}`,
+      monthNote: `Bills ${money(month.creditFromBills)} · Returns ${money(month.creditFromReturns)}`,
+      hint: 'Unpaid bills plus returns settled as khata credit. Both add to what the customer owes.',
     },
     {
       key: 'cheques-in', label: 'Cheques from customers', tone: 'blue',
