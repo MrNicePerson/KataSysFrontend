@@ -82,12 +82,65 @@ export default function App() {
   const [currentStatement, setCurrentStatement] = useState(null)
   const [resumeDraft, setResumeDraft] = useState(null)
   const [editingBillId, setEditingBillId] = useState(null)
+  const [saleTabs, setSaleTabs] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('katasys-sale-tabs'))
+      if (Array.isArray(saved) && saved.length) return saved
+    } catch {}
+    return [{ id: 'tab-1', label: 'Bill 1', hasContent: false }]
+  })
+  const [activeTabId, setActiveTabId] = useState(() => {
+    try { return localStorage.getItem('katasys-active-tab') || 'tab-1' } catch { return 'tab-1' }
+  })
   const [serverSaleDayStatus, setServerSaleDayStatus] = useState(null)
   const [dailyClosingInitialTab, setDailyClosingInitialTab] = useState('overview')
   const [openingRedirectToSale, setOpeningRedirectToSale] = useState(false)
   const menuButtonRef = useRef(null)
   const navigationOpenerRef = useRef(null)
   const pendingMutationRef = useRef(new Set())
+  const tabCounterRef = useRef(saleTabs.reduce((max, t) => Math.max(max, parseInt(t.id.replace('tab-', '')) || 0), 0))
+
+  useEffect(() => {
+    try { localStorage.setItem('katasys-sale-tabs', JSON.stringify(saleTabs)) } catch {}
+  }, [saleTabs])
+  useEffect(() => {
+    try { localStorage.setItem('katasys-active-tab', activeTabId) } catch {}
+  }, [activeTabId])
+
+  const addSaleTab = () => {
+    tabCounterRef.current += 1
+    const id = `tab-${tabCounterRef.current}`
+    setSaleTabs(prev => [...prev, { id, label: `Bill ${tabCounterRef.current}`, hasContent: false }])
+    setActiveTabId(id)
+    setSelectedCustomerId('walk-in')
+    setResumeDraft(null)
+    setEditingBillId(null)
+  }
+  const closeSaleTab = (tabId) => {
+    try { localStorage.removeItem(`katasys-draft-${tabId}`) } catch {}
+    setSaleTabs(prev => {
+      const next = prev.filter(t => t.id !== tabId)
+      if (!next.length) {
+        tabCounterRef.current += 1
+        const id = `tab-${tabCounterRef.current}`
+        next.push({ id, label: `Bill ${tabCounterRef.current}`, hasContent: false })
+      }
+      if (activeTabId === tabId) setActiveTabId(next[Math.max(0, prev.findIndex(t => t.id === tabId) - 1)]?.id || next[0].id)
+      return next
+    })
+    setResumeDraft(null)
+    setEditingBillId(null)
+  }
+  const switchSaleTab = (tabId) => {
+    if (tabId === activeTabId) return
+    setActiveTabId(tabId)
+    setSelectedCustomerId('walk-in')
+    setResumeDraft(null)
+    setEditingBillId(null)
+  }
+  const handleDraftChange = (draftKey, hasContent) => {
+    setSaleTabs(prev => prev.map(t => t.id === draftKey ? { ...t, hasContent } : t))
+  }
 
   useEffect(() => {
     const blurNumberInputOnWheel = (event) => {
@@ -478,7 +531,18 @@ export default function App() {
       : activePage === 'reports' ? <Reports bills={savedBills} customers={customers} database={database} token={token} permissions={user.permissions} />
       : activePage === 'settings' ? <Settings backupData={database} products={database.products} settings={database.settings} token={token} currentUserId={user.id} language={language} canManageSettings={user.role === 'admin' || hasModuleView(user.permissions, 'settings')} canEditSettings={user.role === 'admin' || hasModulePermission(user.permissions, 'settings', 'edit')} canManageLanguage={user.role === 'admin'} canViewActivity={can('activityHistory')} canExportActivity={user.role === 'admin' || hasModulePermission(user.permissions, 'activityHistory', 'export')} onSaveLanguage={saveLanguage} onChangePassword={(passwords) => changePassword(token, passwords)} canBackup={user.role === 'admin' || user.permissions?.admin} onSaveSettings={(settings) => mutate('admin/settings', { method: 'PATCH', body: settings })} onImport={(backup) => mutate('admin/backup/restore', { body: { backup } })} />
       : !editingBillId && !saleDay.canCreateSale ? <SaleAccessGate status={saleDay} onOpenDailyOpening={openDailyOpening} />
-      : <NewSale businessDate={saleDay.date} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} />}
+      : <>
+          {!editingBillId && <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px 0', overflowX: 'auto', background: 'var(--bg-secondary, #f5f5f5)' }}>
+            {saleTabs.map(tab => (
+              <div key={tab.id} onClick={() => switchSaleTab(tab.id)} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 12px', borderRadius: '8px 8px 0 0', cursor: 'pointer', fontSize: 13, fontWeight: tab.id === activeTabId ? 600 : 400, background: tab.id === activeTabId ? 'var(--bg-primary, #fff)' : 'transparent', color: tab.id === activeTabId ? 'var(--text-primary, #111)' : 'var(--text-secondary, #666)', whiteSpace: 'nowrap' }}>
+                {tab.hasContent ? '●' : '○'} {tab.label}
+                {saleTabs.length > 1 && <span onClick={(e) => { e.stopPropagation(); closeSaleTab(tab.id) }} style={{ marginLeft: 4, cursor: 'pointer', opacity: 0.5, fontSize: 11 }}>✕</span>}
+              </div>
+            ))}
+            <div onClick={addSaleTab} style={{ padding: '6px 10px', cursor: 'pointer', fontSize: 16, opacity: 0.5 }}>+</div>
+          </div>}
+          <NewSale key={editingBillId || activeTabId} businessDate={saleDay.date} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} draftKey={editingBillId ? null : activeTabId} onDraftChange={handleDraftChange} />
+        </>}
     </Suspense>
     </ErrorBoundary>
     <Footer />

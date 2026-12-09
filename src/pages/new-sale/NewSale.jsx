@@ -16,40 +16,68 @@ const paymentMethodForDraft = (draft) => {
 }
 const newSaleCheque = (values = {}) => ({ id: values.id || `sale-cheque-${Date.now()}-${Math.random()}`, number: values.number || values.chequeNumber || '', bank: values.bank || values.bankName || '', amount: String(values.amount ?? ''), issued: values.issued || values.chequeDate || '', expectedClearanceDate: values.expectedClearanceDate || values.dueDate || '' })
 
-export default function NewSale({ customers, suppliers = [], products = [], bills = [], returns = [], selectedCustomerId, onCustomerChange, onNewCustomer, onSaveBill, onHoldBill, initialDraft, onDraftLoaded, businessDate, editingBillId, canSeeCost = false }) {
-  const [items, setItems] = useState(() => prepareSaleDraft(initialDraft).items)
-  const [discount, setDiscount] = useState(() => String(initialDraft?.discount ?? ''))
-  const [paymentPromises, setPaymentPromises] = useState(() => (initialDraft?.paymentPromises || []).map((promise, index) => ({ id: promise.id || `promise-${index}-${Date.now()}`, dueDate: promise.dueDate || '', amount: String(promise.amount ?? '') })))
-  const [refundType, setRefundType] = useState(() => initialDraft?.refundType || 'cash')
+const loadSavedDraft = (draftKey) => {
+  if (!draftKey) return null
+  try { return JSON.parse(localStorage.getItem(`katasys-draft-${draftKey}`)) } catch { return null }
+}
+
+export default function NewSale({ customers, suppliers = [], products = [], bills = [], returns = [], selectedCustomerId, onCustomerChange, onNewCustomer, onSaveBill, onHoldBill, initialDraft, onDraftLoaded, businessDate, editingBillId, canSeeCost = false, draftKey, onDraftChange }) {
+  const draft = initialDraft || loadSavedDraft(draftKey)
+  const [items, setItems] = useState(() => prepareSaleDraft(draft).items)
+  const [discount, setDiscount] = useState(() => String(draft?.discount ?? ''))
+  const [paymentPromises, setPaymentPromises] = useState(() => (draft?.paymentPromises || []).map((promise, index) => ({ id: promise.id || `promise-${index}-${Date.now()}`, dueDate: promise.dueDate || '', amount: String(promise.amount ?? '') })))
+  const [refundType, setRefundType] = useState(() => draft?.refundType || 'cash')
   const [payments, setPayments] = useState(() => ({
-    cash: String(initialDraft?.payments?.cash ?? ''),
-    bank: String(initialDraft?.payments?.bankTransfer ?? initialDraft?.payments?.bank ?? ''),
-    cheque: String(initialDraft?.payments?.cheque ?? ''),
+    cash: String(draft?.payments?.cash ?? ''),
+    bank: String(draft?.payments?.bankTransfer ?? draft?.payments?.bank ?? ''),
+    cheque: String(draft?.payments?.cheque ?? ''),
   }))
   const [chequeDetails, setChequeDetails] = useState(() => ({
-    chequeNumber: initialDraft?.payments?.chequeDetails?.chequeNumber ?? initialDraft?.chequeDetails?.chequeNumber ?? initialDraft?.cheque?.chequeNumber ?? initialDraft?.cheque?.number ?? '',
-    bankName: initialDraft?.payments?.chequeDetails?.bankName ?? initialDraft?.chequeDetails?.bankName ?? initialDraft?.cheque?.bankName ?? initialDraft?.cheque?.bank ?? '',
-    chequeDate: initialDraft?.payments?.chequeDetails?.chequeDate ?? initialDraft?.chequeDetails?.chequeDate ?? initialDraft?.cheque?.chequeDate ?? initialDraft?.cheque?.issued ?? '',
-    dueDate: initialDraft?.payments?.chequeDetails?.dueDate ?? initialDraft?.chequeDetails?.dueDate ?? initialDraft?.cheque?.dueDate ?? initialDraft?.cheque?.expectedClearanceDate ?? '',
+    chequeNumber: draft?.payments?.chequeDetails?.chequeNumber ?? draft?.chequeDetails?.chequeNumber ?? draft?.cheque?.chequeNumber ?? draft?.cheque?.number ?? '',
+    bankName: draft?.payments?.chequeDetails?.bankName ?? draft?.chequeDetails?.bankName ?? draft?.cheque?.bankName ?? draft?.cheque?.bank ?? '',
+    chequeDate: draft?.payments?.chequeDetails?.chequeDate ?? draft?.chequeDetails?.chequeDate ?? draft?.cheque?.chequeDate ?? draft?.cheque?.issued ?? '',
+    dueDate: draft?.payments?.chequeDetails?.dueDate ?? draft?.chequeDetails?.dueDate ?? draft?.cheque?.dueDate ?? draft?.cheque?.expectedClearanceDate ?? '',
   }))
   const [cheques, setCheques] = useState(() => {
-    const saved = initialDraft?.cheques ?? initialDraft?.payments?.cheques
+    const saved = draft?.cheques ?? draft?.payments?.cheques
     if (Array.isArray(saved) && saved.length) return saved.map((entry) => newSaleCheque(entry))
-    const legacy = initialDraft?.payments?.chequeDetails ?? initialDraft?.chequeDetails ?? initialDraft?.cheque ?? {}
-    return [newSaleCheque({ ...legacy, amount: initialDraft?.payments?.cheque ?? '' })]
+    const legacy = draft?.payments?.chequeDetails ?? draft?.chequeDetails ?? draft?.cheque ?? {}
+    return [newSaleCheque({ ...legacy, amount: draft?.payments?.cheque ?? '' })]
   })
-  const [bankDetails, setBankDetails] = useState(() => initialDraft?.payments?.bankDetails ?? initialDraft?.bankDetails ?? { bankName: '', accountNumber: '' })
-  const [paymentMethod, setPaymentMethod] = useState(() => paymentMethodForDraft(initialDraft))
+  const [bankDetails, setBankDetails] = useState(() => draft?.payments?.bankDetails ?? draft?.bankDetails ?? { bankName: '', accountNumber: '' })
+  const [paymentMethod, setPaymentMethod] = useState(() => paymentMethodForDraft(draft))
   const [saleMessage, setSaleMessage] = useState('')
-  const [paidInvoiceNumber, setPaidInvoiceNumber] = useState(() => initialDraft?.padInvoiceNumber ?? initialDraft?.paidInvoiceNumber ?? '')
-  const [customerName, setCustomerName] = useState(() => initialDraft?.walkInCustomerDetails?.name ?? initialDraft?.customerDetails?.name ?? initialDraft?.customer ?? '')
-  const [phone, setPhone] = useState(() => initialDraft?.customerPhone ?? '')
-  const [address, setAddress] = useState(() => initialDraft?.customerAddress ?? '')
+  const [paidInvoiceNumber, setPaidInvoiceNumber] = useState(() => draft?.padInvoiceNumber ?? draft?.paidInvoiceNumber ?? '')
+  const [customerName, setCustomerName] = useState(() => draft?.walkInCustomerDetails?.name ?? draft?.customerDetails?.name ?? draft?.customer ?? '')
+  const [phone, setPhone] = useState(() => draft?.customerPhone ?? '')
+  const [address, setAddress] = useState(() => draft?.customerAddress ?? '')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const idempotencyRef = useRef(null)
   const sectionEnterRef = useRef(null)
   const saleRootRef = useRef(null)
+  const draftTimerRef = useRef(null)
+
+  useEffect(() => {
+    if (editingBillId || !draftKey) return
+    clearTimeout(draftTimerRef.current)
+    draftTimerRef.current = setTimeout(() => {
+      const hasContent = items.length > 0 || discount || payments.cash || payments.bank || payments.cheque || (selectedCustomerId && selectedCustomerId !== 'walk-in')
+      if (hasContent) {
+        try {
+          localStorage.setItem(`katasys-draft-${draftKey}`, JSON.stringify({
+            items, discount, payments: { cash: payments.cash, bank: payments.bank, cheque: payments.cheque, bankDetails, chequeDetails },
+            cheques, paymentMethod, refundType, paymentPromises, padInvoiceNumber: paidInvoiceNumber,
+            customerId: selectedCustomerId, customerPhone: phone, customerAddress: address, customerName,
+          }))
+        } catch {}
+      } else {
+        try { localStorage.removeItem(`katasys-draft-${draftKey}`) } catch {}
+      }
+      onDraftChange?.(draftKey, hasContent)
+    }, 600)
+    return () => clearTimeout(draftTimerRef.current)
+  }, [items, discount, payments, cheques, bankDetails, chequeDetails, paymentMethod, refundType, paymentPromises, paidInvoiceNumber, selectedCustomerId, phone, address, customerName, draftKey, editingBillId])
 
   useEffect(() => {
     const focusCustomer = () => {
@@ -255,6 +283,8 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     setCheques([newSaleCheque()])
     setBankDetails({ bankName: '', accountNumber: '' })
     setPaymentMethod('cash')
+    if (draftKey) try { localStorage.removeItem(`katasys-draft-${draftKey}`) } catch {}
+    onDraftChange?.(draftKey, false)
   }
 
   const changePayment = (method, value) => {
