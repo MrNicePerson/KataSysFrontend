@@ -50,7 +50,7 @@ export default function CustomerInvoice({
           </div>
           <span className="mt-1 text-xs text-[#718078]">Type a saved customer to select automatically, or use this sale as walk-in.</span>
           <div className="mt-2 text-xs sm:text-sm text-[#718078] font-medium">
-            Existing khata: <span className="font-semibold text-[#173b32]">Rs. {khata.toLocaleString()}</span>
+            Existing khata: <span className="font-semibold text-[#173b32]">Rs. {Math.round(khata).toLocaleString()}</span>
           </div>
           {!customer && <p className="mt-1 text-xs text-[#718078]">If this walk-in sale has an unpaid balance, the customer will be saved in Customer Khata.</p>}
         </div>

@@ -20,7 +20,7 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
   const bankSummary = calculateBankBalanceSummary(database, date)
   const profit = calculateDailyProfit(database, date)
   const bankReceipts = dailyBankReceipts(database, date, BANK_OPTIONS.map(bank => bank.name))
-  const formatMoney = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+  const formatMoney = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
   const matchesBranch = (entry) => String(entry.branchId || 'default') === String(branchId || 'default')
   const openingRecord = database.dailyClosings.find((entry) => entry.date === date && entry.type === 'opening' && matchesBranch(entry))
   const closingRecord = database.dailyClosings.find((entry) => entry.date === date && entry.type === 'closing' && matchesBranch(entry))
@@ -242,7 +242,7 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
                   <div key={label} className="flex justify-between items-center text-xs sm:text-sm text-[#29443b]">
                     <span>{label}</span>
                     <strong className={amount < 0 ? 'text-red-700' : 'text-[#155b4b]'}>
-                      Rs. {amount.toLocaleString()}
+                      Rs. {Math.round(amount).toLocaleString()}
                     </strong>
                   </div>
                 ))}
@@ -250,7 +250,7 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
               <div className="pt-4 border-t border-[#e2e6df] flex justify-between items-center text-sm sm:text-base">
                 <strong className="text-[#173b32]">Expected drawer cash</strong>
                 <strong className="text-lg sm:text-xl text-[#155b4b] font-bold">
-                  Rs. {movement.expectedCash.toLocaleString()}
+                  Rs. {Math.round(movement.expectedCash).toLocaleString()}
                 </strong>
               </div>
             </section>}
@@ -269,21 +269,21 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
           {canViewCash && <section className="mb-6 p-5 sm:p-7 rounded-2xl bg-white border border-[#e2e6df] shadow-panel">
             <h2 className="text-[#173b32] text-lg sm:text-xl font-bold pb-3 border-b border-[#edf0eb]">Today’s sales by payment type</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4 text-xs sm:text-sm">
-              {saleBreakdown.map(([label, amount]) => <div key={label} className="p-3 rounded-lg bg-[#fafbf8] border border-[#edf0eb]"><span className="block text-[#718078]">{label}</span><strong className="text-[#155b4b]">Rs. {Number(amount || 0).toLocaleString()}</strong></div>)}
+              {saleBreakdown.map(([label, amount]) => <div key={label} className="p-3 rounded-lg bg-[#fafbf8] border border-[#edf0eb]"><span className="block text-[#718078]">{label}</span><strong className="text-[#155b4b]">Rs. {Math.round(Number(amount || 0)).toLocaleString()}</strong></div>)}
             </div>
           </section>}
 
           {canViewCash && <section className="mb-6 p-5 sm:p-7 rounded-2xl bg-white border border-[#e2e6df] shadow-panel">
             <h2 className="text-[#173b32] text-lg sm:text-xl font-bold pb-3 border-b border-[#edf0eb]">Today’s expenses</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4 text-xs sm:text-sm">
-              {expenseBreakdown.map(([label, amount]) => <div key={label} className="p-3 rounded-lg bg-[#fffaf8] border border-[#f0e3df]"><span className="block text-[#718078]">{label}</span><strong className="text-red-700">Rs. {Number(amount || 0).toLocaleString()}</strong></div>)}
+              {expenseBreakdown.map(([label, amount]) => <div key={label} className="p-3 rounded-lg bg-[#fffaf8] border border-[#f0e3df]"><span className="block text-[#718078]">{label}</span><strong className="text-red-700">Rs. {Math.round(Number(amount || 0)).toLocaleString()}</strong></div>)}
             </div>
           </section>}
 
           {canDaily('bankBalances') && <section className="mt-6 p-5 sm:p-7 rounded-2xl bg-white border border-[#e2e6df] shadow-panel">
             <h2 className="text-[#173b32] text-lg sm:text-xl font-bold pb-3 border-b border-[#edf0eb]">Bank movement · {date}</h2>
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mt-4 text-xs sm:text-sm">
-              {[['Money in', bankIn], ['Capital', bankCapital], ['Supplier payments', -bankOut], ['Transfers', -bankTransfers], ['Net bank movement', bankNet]].map(([label, amount]) => <div key={label} className="p-3 rounded-lg bg-[#fafbf8] border border-[#edf0eb]"><span className="block text-[#718078]">{label}</span><strong className="text-[#173b32]">Rs. {Number(amount).toLocaleString()}</strong></div>)}
+              {[['Money in', bankIn], ['Capital', bankCapital], ['Supplier payments', -bankOut], ['Transfers', -bankTransfers], ['Net bank movement', bankNet]].map(([label, amount]) => <div key={label} className="p-3 rounded-lg bg-[#fafbf8] border border-[#edf0eb]"><span className="block text-[#718078]">{label}</span><strong className="text-[#173b32]">Rs. {Math.round(Number(amount)).toLocaleString()}</strong></div>)}
             </div>
           </section>}
 

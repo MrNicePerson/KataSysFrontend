@@ -28,7 +28,7 @@ export default function SalesBySupplier({ database }) {
             <div className="space-y-1" key={name}>
               <div className="flex justify-between text-xs sm:text-sm">
                 <span className="font-semibold text-[#173b32]">{name}</span>
-                <strong className="text-[#155b4b]">Rs. {value.toLocaleString()}</strong>
+                <strong className="text-[#155b4b]">Rs. {Math.round(value).toLocaleString()}</strong>
               </div>
               <div className="w-full h-2.5 rounded-full bg-[#eef4e8] overflow-hidden">
                 <div

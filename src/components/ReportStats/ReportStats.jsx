@@ -1,6 +1,6 @@
 import { calculateBusinessTotals } from '../../data/businessLogic.js'
 
-const money = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 
 export default function ReportStats({ database }) {
   const totals = calculateBusinessTotals(database)

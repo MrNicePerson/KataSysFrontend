@@ -7,7 +7,7 @@ import { hasModulePermission } from '../../permissions.js'
 
 const chequeStatuses = ['Pending', 'Deposited / Presented', 'Under Clearing', 'Cleared', 'Bounced / Dishonoured', 'Returned', 'Rescheduled', 'Replaced', 'Cancelled']
 const activeChequeStatuses = new Set(['Pending', 'Deposited / Presented', 'Under Clearing', 'Rescheduled'])
-const money = (value) => `Rs. ${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 const validDate = (value) => String(value || '').slice(0, 10)
 
 function dueIndicator(cheque, date) {

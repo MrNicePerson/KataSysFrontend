@@ -3,14 +3,22 @@ import { localDateString } from '../../data/businessLogic.js'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope.js'
 import { focusNextRecoveryField, normalizeRecoveryAmount, recoveryLines } from './recoveryAmount.js'
 
-const money = (amount) => `Rs. ${Number(amount || 0).toLocaleString()}`
+const money = (amount) => `Rs. ${Math.round(Number(amount || 0)).toLocaleString()}`
 
 export default function RecoveryAll({ customers, onClose, onSave }) {
+  const [search, setSearch] = useState('')
+  const [cityFilter, setCityFilter] = useState('')
   const [amounts, setAmounts] = useState({})
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const savingRef = useRef(false)
   const keyboard = useKeyboardScope({ onEscape: () => { if (!savingRef.current) onClose() }, trapFocus: true })
+  const cities = [...new Set(customers.map(c => c.city).filter(Boolean))].sort()
+  const filtered = customers.filter((customer) => {
+    const matchSearch = !search || `${customer.name} ${customer.phone || ''}`.toLowerCase().includes(search.toLowerCase())
+    const matchCity = !cityFilter || customer.city === cityFilter
+    return matchSearch && matchCity
+  })
   const recoverable = customers.filter((customer) => Number(customer.balance || 0) > 0)
   const totalBalance = recoverable.reduce((sum, customer) => sum + Number(customer.balance), 0)
   const lines = recoveryLines(recoverable, amounts)
@@ -52,12 +60,19 @@ export default function RecoveryAll({ customers, onClose, onSave }) {
         <button type="button" onClick={onClose} disabled={saving} aria-label="Close Recovery All" className="h-9 w-9 rounded-lg text-2xl text-[#718078] hover:bg-[#f6f8f1] disabled:opacity-50">×</button>
       </header>
       <form onSubmit={submit} className="p-4 sm:p-6">
+        <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+          <input type="text" placeholder="Search by name or phone..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-10 flex-1 rounded-lg border border-[#dfe4dc] bg-white px-3 text-sm text-[#173b32] placeholder:text-[#9aa69e]" />
+          <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="h-10 rounded-lg border border-[#dfe4dc] bg-white px-3 text-sm text-[#173b32]">
+            <option value="">All cities</option>
+            {cities.map(city => <option key={city} value={city}>{city}</option>)}
+          </select>
+        </div>
         {error && <p role="alert" className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         <div className="hidden grid-cols-[minmax(0,2fr)_1fr_1fr_1fr] gap-4 border-b border-[#e2e6df] pb-2 text-xs font-bold uppercase text-[#718078] sm:grid">
           <span>Customer</span><span>Current balance</span><span>Cash recovery</span><span>Remaining balance</span>
         </div>
         <div className="divide-y divide-[#edf0eb]">
-          {customers.map((customer) => {
+          {filtered.map((customer) => {
             const balance = Number(customer.balance || 0)
             const amount = Number(amounts[customer.id] || 0)
             const canRecover = balance > 0
@@ -71,7 +86,7 @@ export default function RecoveryAll({ customers, onClose, onSave }) {
               <div><span className="block text-xs text-[#718078] sm:hidden">Remaining balance</span><span className={`text-sm font-semibold ${amount > balance && canRecover ? 'text-red-700' : 'text-[#155b4b]'}`}>{canRecover ? money(balance - amount) : balance < 0 ? 'Advance · no recovery' : 'Settled · no recovery'}</span></div>
             </div>
           })}
-          {!customers.length && <p className="py-6 text-sm text-[#718078]">No customers recorded yet.</p>}
+          {!filtered.length && <p className="py-6 text-sm text-[#718078]">No customers recorded yet.</p>}
         </div>
         <div className="mt-4 grid gap-2 rounded-xl border border-[#e2e6df] bg-[#f7faf5] p-4 text-sm font-semibold text-[#173b32] sm:grid-cols-3 sm:gap-4">
           <div><span className="block text-xs text-[#718078]">Total Current Recoverable Balance</span>{money(totalBalance)}</div>

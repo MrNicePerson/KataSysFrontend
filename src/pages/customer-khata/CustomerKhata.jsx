@@ -24,10 +24,21 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
   const amountToReceive = customers.reduce((sum, customer) => sum + Math.max(0, Number(customer.balance || 0)), 0)
   const advanceBalance = customers.reduce((sum, customer) => sum + Math.max(0, -Number(customer.balance || 0)), 0)
   const netBalance = customers.reduce((sum, customer) => sum + Number(customer.balance || 0), 0)
+  const cities = [...new Set(customers.map(c => c.city).filter(Boolean))].sort()
+  const printCustomers = customers.filter(c => {
+    const balance = Number(c.balance || 0)
+    if (printFilter === 'with-balance' && balance === 0) return false
+    if (printFilter === 'without-balance' && balance !== 0) return false
+    if (printCityFilter && c.city !== printCityFilter) return false
+    return true
+  })
+  const printAmountToReceive = printCustomers.reduce((sum, c) => sum + Math.max(0, Number(c.balance || 0)), 0)
+  const printAdvanceBalance = printCustomers.reduce((sum, c) => sum + Math.max(0, -Number(c.balance || 0)), 0)
+  const printNetBalance = printCustomers.reduce((sum, c) => sum + Number(c.balance || 0), 0)
   const stats = [
     ['Total customers', customers.length],
-    ['Amount to receive', `Rs. ${amountToReceive.toLocaleString()}`],
-    ['Advance balances', `Rs. ${advanceBalance.toLocaleString()}`],
+    ['Amount to receive', `Rs. ${Math.round(amountToReceive).toLocaleString()}`],
+    ['Advance balances', `Rs. ${Math.round(advanceBalance).toLocaleString()}`],
     ['Transactions', payments.length + accountAdjustments.length + sales.length + returns.length],
   ]
 
@@ -51,7 +62,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
     try {
       const saved = await onPayment?.({ accountId: paymentCustomer.id, amount, date: paymentDraft.date, method: paymentDraft.method, bankDetails, idempotencyKey: paymentKey.current, note: 'Khata recovery' })
       if (!saved) throw new Error('Payment could not be recorded.')
-      setMessage(`Rs. ${amount.toLocaleString()} ${paymentDraft.method} recovery recorded for ${paymentCustomer.name}.`)
+      setMessage(`Rs. ${Math.round(amount).toLocaleString()} ${paymentDraft.method} recovery recorded for ${paymentCustomer.name}.`)
       setPaymentCustomer(null); setPaymentDraft(null)
     } catch (error) { setModalError(error.message || 'Payment could not be recorded.') }
     finally { setSaving(false) }
@@ -74,7 +85,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
     try {
       const saved = await onBalanceAdjustment?.({ accountId: adjustingCustomer.id, amount, direction: adjustmentDraft.direction, date: adjustmentDraft.date, reason: adjustmentDraft.reason.trim(), idempotencyKey: adjustmentKey.current })
       if (!saved) throw new Error('Balance entry could not be saved.')
-      setMessage(`Balance entry of Rs. ${amount.toLocaleString()} recorded for ${adjustingCustomer.name}.`)
+      setMessage(`Balance entry of Rs. ${Math.round(amount).toLocaleString()} recorded for ${adjustingCustomer.name}.`)
       setAdjustingCustomer(null); setAdjustmentDraft(null)
     } catch (error) { setModalError(error.message || 'Balance entry could not be saved.') }
     finally { setSaving(false) }
@@ -103,16 +114,16 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
     <section id="customer-khata-all-print" className="hidden">
       <style>{`@page { size: A4 portrait; margin: 12mm; } @media print { body { background: white !important; } body > #app { display: none !important; } body > #customer-khata-all-print { display: block !important; position: static !important; width: auto !important; padding: 0 !important; color: #111; } #customer-khata-all-print thead { display: table-header-group; } #customer-khata-all-print tfoot { display: table-footer-group; } #customer-khata-all-print tr { break-inside: avoid; page-break-inside: avoid; } }`}</style>
       <header className="mb-5 flex items-start justify-between border-b border-gray-300 pb-4">
-        <div><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">KataSys · Customer Khata Summary</p><h1 className="mt-1 text-2xl font-bold">All customers</h1><p className="mt-1 text-xs text-gray-500">Printed {new Date().toLocaleString()}</p></div>
-        <div className="text-right text-sm"><p>Total customers: <strong>{customers.length.toLocaleString()}</strong></p><p>Total amount to receive: <strong>Rs. {amountToReceive.toLocaleString()}</strong></p><p>Total advance: <strong>Rs. {advanceBalance.toLocaleString()}</strong></p><p>Net balance: <strong>Rs. {netBalance.toLocaleString()}</strong></p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-gray-500">KataSys · Customer Khata Summary</p><h1 className="mt-1 text-2xl font-bold">{printFilter === 'with-balance' ? 'Customers with balance' : printFilter === 'without-balance' ? 'Settled customers' : 'All customers'}{printCityFilter ? ` — ${printCityFilter}` : ''}</h1><p className="mt-1 text-xs text-gray-500">Printed {new Date().toLocaleString()}</p></div>
+        <div className="text-right text-sm"><p>Total customers: <strong>{printCustomers.length.toLocaleString()}</strong></p><p>Total amount to receive: <strong>Rs. {Math.round(printAmountToReceive).toLocaleString()}</strong></p><p>Total advance: <strong>Rs. {Math.round(printAdvanceBalance).toLocaleString()}</strong></p><p>Net balance: <strong>Rs. {Math.round(printNetBalance).toLocaleString()}</strong></p></div>
       </header>
       <table className="w-full border-collapse text-left text-[10px]">
         <thead><tr className="border-b-2 border-gray-500"><th className="p-2">Customer</th><th className="p-2">Phone</th><th className="p-2">City</th><th className="p-2 text-right">Due</th><th className="p-2 text-right">Advance</th><th className="p-2 text-right">Net balance</th></tr></thead>
-        <tbody>{customers.map((customer) => {
+        <tbody>{printCustomers.map((customer) => {
           const balance = Number(customer.balance || 0)
-          return <tr key={customer.id} className="border-b border-gray-200"><td className="p-2 font-semibold">{customer.name}</td><td className="p-2">{customer.phone || '—'}</td><td className="p-2">{customer.city || '—'}</td><td className="p-2 text-right">Rs. {Math.max(0, balance).toLocaleString()}</td><td className="p-2 text-right">Rs. {Math.max(0, -balance).toLocaleString()}</td><td className="p-2 text-right">Rs. {balance.toLocaleString()}</td></tr>
+          return <tr key={customer.id} className="border-b border-gray-200"><td className="p-2 font-semibold">{customer.name}</td><td className="p-2">{customer.phone || '—'}</td><td className="p-2">{customer.city || '—'}</td><td className="p-2 text-right">Rs. {Math.round(Math.max(0, balance)).toLocaleString()}</td><td className="p-2 text-right">Rs. {Math.round(Math.max(0, -balance)).toLocaleString()}</td><td className="p-2 text-right">Rs. {Math.round(balance).toLocaleString()}</td></tr>
         })}</tbody>
-        <tfoot><tr className="border-t-2 border-gray-500 font-bold"><td className="p-2" colSpan="3">Total</td><td className="p-2 text-right">Rs. {amountToReceive.toLocaleString()}</td><td className="p-2 text-right">Rs. {advanceBalance.toLocaleString()}</td><td className="p-2 text-right">Rs. {netBalance.toLocaleString()}</td></tr></tfoot>
+        <tfoot><tr className="border-t-2 border-gray-500 font-bold"><td className="p-2" colSpan="3">Total</td><td className="p-2 text-right">Rs. {Math.round(printAmountToReceive).toLocaleString()}</td><td className="p-2 text-right">Rs. {Math.round(printAdvanceBalance).toLocaleString()}</td><td className="p-2 text-right">Rs. {netBalance.toLocaleString()}</td></tr></tfoot>
       </table>
     </section>, document.body,
   ) : null
@@ -211,7 +222,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
                 <span className="text-xs font-semibold text-[#718078]">Balance</span>
                 <div className="text-right">
                   <strong className={`block text-lg sm:text-xl font-bold ${balance > 0 ? 'text-red-700' : 'text-[#155b4b]'}`}>
-                    Rs. {Math.abs(balance).toLocaleString()}
+                    Rs. {Math.round(Math.abs(balance)).toLocaleString()}
                   </strong>
                   <span className="text-[11px] text-[#718078] font-medium">
                     {balance < 0 ? 'Advance · Jama hai' : balance > 0 ? 'To receive · Lena hai' : 'Settled'}
@@ -233,7 +244,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
 
               <button type="button" data-keyboard-primary onClick={() => onStatement?.(customer.id)} className="w-full h-9 rounded-lg border border-[#dfe4dc] text-xs font-semibold text-[#173b32]">View / print statement</button>
 
-              {promises.length > 0 && <div className="mt-3 text-sm"><strong>Payment promises (not payments)</strong>{promises.map((promise) => <p key={promise.id}>{promise.saleNumber} · {promise.dueDate} · Rs. {Number(promise.amount).toLocaleString()} · {promise.status}</p>)}</div>}
+              {promises.length > 0 && <div className="mt-3 text-sm"><strong>Payment promises (not payments)</strong>{promises.map((promise) => <p key={promise.id}>{promise.saleNumber} · {promise.dueDate} · Rs. {Math.round(Number(promise.amount)).toLocaleString()} · {promise.status}</p>)}</div>}
               <details className="mt-auto group">
                 <summary className="text-xs sm:text-sm font-semibold text-[#173b32] cursor-pointer select-none">
                   Account ledger ({ledger.length})
@@ -245,7 +256,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
                         <span>{entry.date || '-'} · {entry.title}{entry.reason && <small className="mt-0.5 block text-[#718078]">{entry.reason}</small>}</span>
                         <strong className={entry.direction === 'credit' ? 'text-[#155b4b]' : 'text-red-700'}>
                           {entry.direction === 'credit' ? '− ' : entry.direction === 'debit' ? '+ ' : ''}
-                          Rs. {Number(entry.amount || 0).toLocaleString()}
+                          Rs. {Math.round(Number(entry.amount || 0)).toLocaleString()}
                         </strong>
                       </div>
                     ))
@@ -265,7 +276,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
             <table className="w-full min-w-[650px] text-left text-sm">
               <thead className="bg-[#f7faf5] text-[#718078] text-xs uppercase"><tr><th className="p-3">Customer</th><th className="p-3">Total</th><th className="p-3">Paid</th><th className="p-3">Next due</th><th className="p-3">Status</th><th className="p-3" /></tr></thead>
             <tbody data-keyboard-list className="divide-y divide-[#edf0eb]">
-              {installments.map((plan) => <tr key={plan.id} data-keyboard-row tabIndex={0}><td className="p-3 font-semibold">{plan.customer}</td><td className="p-3">Rs. {Number(plan.totalAmount).toLocaleString()}</td><td className="p-3">Rs. {Number(plan.paidAmount).toLocaleString()}</td><td className="p-3">{plan.schedule?.find((entry) => entry.status !== 'paid')?.dueDate || '—'}</td><td className="p-3">{plan.status}</td><td className="p-3 text-right">{plan.status !== 'completed' && <button type="button" data-keyboard-primary onClick={() => receiveInstallment(plan)} className="px-3 py-1.5 rounded-lg bg-[#155b4b] text-white text-xs font-semibold">Receive payment</button>}</td></tr>)}
+              {installments.map((plan) => <tr key={plan.id} data-keyboard-row tabIndex={0}><td className="p-3 font-semibold">{plan.customer}</td><td className="p-3">Rs. {Math.round(Number(plan.totalAmount)).toLocaleString()}</td><td className="p-3">Rs. {Math.round(Number(plan.paidAmount)).toLocaleString()}</td><td className="p-3">{plan.schedule?.find((entry) => entry.status !== 'paid')?.dueDate || '—'}</td><td className="p-3">{plan.status}</td><td className="p-3 text-right">{plan.status !== 'completed' && <button type="button" data-keyboard-primary onClick={() => receiveInstallment(plan)} className="px-3 py-1.5 rounded-lg bg-[#155b4b] text-white text-xs font-semibold">Receive payment</button>}</td></tr>)}
               </tbody>
             </table>
           </div>
@@ -276,7 +287,7 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
           <form onSubmit={editing ? saveCustomer : paymentCustomer ? recordPayment : recordBalanceAdjustment} role="dialog" aria-modal="true" aria-labelledby="khata-modal-title" className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-5 shadow-xl">
             <div>
               <h2 id="khata-modal-title" className="text-xl font-bold text-[#173b32]">{editing ? `Edit ${editing.name}` : paymentCustomer ? `Record cash received from ${paymentCustomer.name}` : `Add balance entry for ${adjustingCustomer.name}`}</h2>
-              {paymentCustomer && <p className="mt-1 text-sm">Outstanding balance: Rs. {Number(paymentCustomer.balance || 0).toLocaleString()}</p>}
+              {paymentCustomer && <p className="mt-1 text-sm">Outstanding balance: Rs. {Math.round(Number(paymentCustomer.balance || 0)).toLocaleString()}</p>}
             </div>
             {editing ? (
               <div className="grid gap-3 sm:grid-cols-2">

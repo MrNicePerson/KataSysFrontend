@@ -184,7 +184,7 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
                   <td className="px-4 sm:px-6 py-4 font-bold text-[#173b32]">{group.name}</td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{group.days.length} day{group.days.length === 1 ? '' : 's'}</td>
                   <td className="px-4 sm:px-6 py-4 font-bold">{group.quantity}</td>
-                  <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-bold">Rs. {group.amount.toLocaleString()}</td>
+                  <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-bold">Rs. {group.Math.round(amount).toLocaleString()}</td>
                   <td className="px-4 sm:px-6 py-4 text-right">
                     <button type="button" aria-expanded={supplierOpen} aria-label={`View returns for ${group.name}`} onClick={() => { setOpenSupplier(supplierOpen ? '' : group.key); setOpenDay('') }} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfe4dc] px-3 py-1.5 text-xs font-bold text-[#155b4b] hover:bg-[#eaf3e7] cursor-pointer">
                       {supplierOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} View
@@ -198,7 +198,7 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
                       <td className="px-4 sm:px-6 py-3 pl-8 sm:pl-12 font-semibold text-[#173b32]">{day.date}</td>
                       <td className="px-4 sm:px-6 py-3 text-[#718078]">{day.entries.length} item{day.entries.length === 1 ? '' : 's'}</td>
                       <td className="px-4 sm:px-6 py-3 font-bold">{day.quantity}</td>
-                      <td className="px-4 sm:px-6 py-3 text-[#155b4b] font-bold">Rs. {day.amount.toLocaleString()}</td>
+                      <td className="px-4 sm:px-6 py-3 text-[#155b4b] font-bold">Rs. {day.Math.round(amount).toLocaleString()}</td>
                       <td className="px-4 sm:px-6 py-3 text-right">
                         <button type="button" aria-expanded={dayOpen} aria-label={`View items returned on ${day.date}`} onClick={() => setOpenDay(dayOpen ? '' : day.key)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfe4dc] px-3 py-1.5 text-xs font-bold text-[#155b4b] hover:bg-[#eaf3e7] cursor-pointer">
                           {dayOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />} View
@@ -223,7 +223,7 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
                                 <td className="py-2.5 pr-4 font-semibold text-[#12332d]">{entry.itemName}{entry.code ? ` · ${entry.code}` : ''}</td>
                                 <td className="py-2.5 pr-4 font-bold text-[#173b32]">{entry.batchNumber || receivingLabel(purchases.find((entry2) => entry2.id === entry.purchaseId)) || '—'}</td>
                                 <td className="py-2.5 pr-4 font-bold">{entry.quantity}</td>
-                                <td className="py-2.5 pr-4 text-[#155b4b] font-bold">Rs. {Number(entry.amount || 0).toLocaleString()}</td>
+                                <td className="py-2.5 pr-4 text-[#155b4b] font-bold">Rs. {Math.round(Number(entry.amount || 0)).toLocaleString()}</td>
                                 <td className="py-2.5 text-[#718078]">{entry.reason || '—'}</td>
                               </tr>
                             ))}
@@ -249,7 +249,7 @@ export default function SupplierReturns({ suppliers = [], products = [], purchas
         <div className="print-controls mb-4 flex justify-end gap-2"><button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-[#155b4b] px-4 py-2 text-sm font-semibold text-white"><Printer size={16} /> Print return bill</button><button type="button" onClick={() => setReturnBill(null)} className="rounded-lg border px-4 py-2 text-sm">Close</button></div>
         <header className="border-b-2 border-[#173b32] pb-3 text-center"><h2 className="text-xl font-bold text-[#173b32]">SUPPLIER RETURN BILL</h2><p className="mt-1 text-xs text-[#718078]">Goods returned to supplier</p></header>
         <div className="my-4 grid grid-cols-2 gap-3 text-sm"><p><span className="block text-xs text-[#718078]">Return bill no.</span><strong>{returnBill.returnNumber || returnBill.id}</strong></p><p><span className="block text-xs text-[#718078]">Date</span><strong>{returnBill.date}</strong></p><p><span className="block text-xs text-[#718078]">Supplier</span><strong>{suppliers.find((entry) => entry.id === returnBill.supplierId)?.name || 'Supplier'}</strong></p></div>
-        <table className="w-full border-collapse text-left text-sm"><thead><tr className="bg-[#f7faf5]"><th className="border p-2">Item / article</th><th className="border p-2">Receiving batch</th><th className="border p-2">Quantity</th><th className="border p-2">Cost per unit</th><th className="border p-2">Return amount</th></tr></thead><tbody>{(returnBill.items || [returnBill]).map((entry) => <tr key={entry.id}><td className="border p-2">{entry.itemName}{entry.code ? ` · ${entry.code}` : ''}</td><td className="border p-2">{entry.batchNumber || '—'}</td><td className="border p-2">{entry.quantity}</td><td className="border p-2">Rs. {Number(entry.quantity ? entry.amount / entry.quantity : 0).toLocaleString()}</td><td className="border p-2">Rs. {Number(entry.amount || 0).toLocaleString()}</td></tr>)}</tbody><tfoot><tr><td colSpan="4" className="border p-2 text-right font-bold">Total supplier khata credit</td><td className="border p-2 font-bold">Rs. {Number(returnBill.totalAmount ?? returnBill.amount ?? 0).toLocaleString()}</td></tr></tfoot></table>
+        <table className="w-full border-collapse text-left text-sm"><thead><tr className="bg-[#f7faf5]"><th className="border p-2">Item / article</th><th className="border p-2">Receiving batch</th><th className="border p-2">Quantity</th><th className="border p-2">Cost per unit</th><th className="border p-2">Return amount</th></tr></thead><tbody>{(returnBill.items || [returnBill]).map((entry) => <tr key={entry.id}><td className="border p-2">{entry.itemName}{entry.code ? ` · ${entry.code}` : ''}</td><td className="border p-2">{entry.batchNumber || '—'}</td><td className="border p-2">{entry.quantity}</td><td className="border p-2">Rs. {Math.round(Number(entry.quantity ? entry.amount / entry.quantity : 0)).toLocaleString()}</td><td className="border p-2">Rs. {Math.round(Number(entry.amount || 0)).toLocaleString()}</td></tr>)}</tbody><tfoot><tr><td colSpan="4" className="border p-2 text-right font-bold">Total supplier khata credit</td><td className="border p-2 font-bold">Rs. {Math.round(Number(returnBill.totalAmount ?? returnBill.amount ?? 0)).toLocaleString()}</td></tr></tfoot></table>
         <p className="mt-4 text-sm"><strong>Reason:</strong> {returnBill.reason || '—'}</p><footer className="mt-16 grid grid-cols-2 gap-12 text-xs"><div className="border-t pt-2">Authorized signature</div><div className="border-t pt-2">Supplier signature</div></footer>
       </div></div>}
     </main>

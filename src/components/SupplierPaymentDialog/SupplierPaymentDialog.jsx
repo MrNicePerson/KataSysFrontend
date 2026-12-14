@@ -92,7 +92,7 @@ export default function SupplierPaymentDialog({ supplier, onClose, onSave }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#203832]/50 p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) onClose() }}>
       <section ref={keyboard.ref} onKeyDown={keyboard.onKeyDown} role="dialog" aria-modal="true" aria-labelledby="supplier-payment-title" className="my-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#e2e6df] bg-[#fbfcf9] shadow-2xl">
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-[#edf0eb] bg-white px-5 py-4 sm:px-6">
-          <div><h2 id="supplier-payment-title" className="text-lg font-bold text-[#173b32] sm:text-xl">Record payment to {supplier.name}</h2><p className="mt-1 text-sm text-[#718078]">Current balance: Rs. {Math.abs(Number(supplier.balance || 0)).toLocaleString()}</p></div>
+          <div><h2 id="supplier-payment-title" className="text-lg font-bold text-[#173b32] sm:text-xl">Record payment to {supplier.name}</h2><p className="mt-1 text-sm text-[#718078]">Current balance: Rs. {Math.round(Math.abs(Number(supplier.balance || 0))).toLocaleString()}</p></div>
           <button type="button" aria-label="Close payment form" disabled={saving} onClick={onClose} className="h-9 w-9 rounded-lg text-2xl text-[#718078] hover:bg-[#f2f5ef]">×</button>
         </header>
         <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-6">
@@ -116,7 +116,7 @@ export default function SupplierPaymentDialog({ supplier, onClose, onSave }) {
 
           {chequesEditor(method === 'cheque' || method === 'split' && amountOf(chequeAmount) > 0)}
 
-          {method === 'split' && <p className="rounded-lg bg-[#eaf3e7] px-3 py-2 text-sm font-semibold text-[#155b4b]">Total payment: Rs. {selectedAmount.toLocaleString()}</p>}
+          {method === 'split' && <p className="rounded-lg bg-[#eaf3e7] px-3 py-2 text-sm font-semibold text-[#155b4b]">Total payment: Rs. {Math.round(selectedAmount).toLocaleString()}</p>}
           {(method === 'cheque' || method === 'split' && amountOf(chequeAmount) > 0) && <p className="text-xs text-[#718078]">Cheque amount stays payable until the cheque is cleared.</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs font-semibold text-[#173b32]">Payment date<DateDmyInput value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} required /></label>

@@ -74,12 +74,12 @@ export default function DailyClosingForm({ expectedCash, onSave, canSave = true,
       <div className="p-4 rounded-xl bg-[#fafbf8] border border-[#edf0eb] space-y-2 text-xs sm:text-sm">
         <div className="flex justify-between">
           <span className="text-[#718078]">Expected cash:</span>
-          <strong className="text-[#173b32] font-bold">Rs. {expectedAfterDeposit.toLocaleString()}</strong>
+          <strong className="text-[#173b32] font-bold">Rs. {Math.round(expectedAfterDeposit).toLocaleString()}</strong>
         </div>
         <div className="flex justify-between">
           <span className="text-[#718078]">Difference after count:</span>
           <strong className={difference === null ? 'text-[#718078]' : difference === 0 ? 'text-[#155b4b]' : difference > 0 ? 'text-blue-700' : 'text-red-700'}>
-            {difference === null ? 'Enter actual cash to calculate' : `Rs. ${difference.toLocaleString()}`}
+            {difference === null ? 'Enter actual cash to calculate' : `Rs. ${Math.round(difference).toLocaleString()}`}
           </strong>
         </div>
       </div>

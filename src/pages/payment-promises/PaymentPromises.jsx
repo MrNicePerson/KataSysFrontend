@@ -3,7 +3,7 @@ import { paymentPromiseStates } from '../../data/paymentPromises.js'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const key = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`
-const money = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 
 export default function PaymentPromises({ embedded = false, customers = [], sales = [], payments = [], banks = [], businessDate, canEdit = false, onSavePromises, onPayment }) {
   const [filter, setFilter] = useState('pending')

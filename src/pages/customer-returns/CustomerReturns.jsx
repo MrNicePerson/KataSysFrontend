@@ -120,7 +120,7 @@ export default function CustomerReturns({ bills = [], customers = [], returns = 
                   <td className="px-4 sm:px-6 py-4 font-medium">{customerNameForBill(bill)}</td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{bill.date}</td>
                   <td className="px-4 sm:px-6 py-4 font-semibold text-[#173b32]">
-                    Rs. {Number(bill.total || 0).toLocaleString()}
+                    Rs. {Math.round(Number(bill.total || 0)).toLocaleString()}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-right">
                     <button
@@ -208,7 +208,7 @@ export default function CustomerReturns({ bills = [], customers = [], returns = 
                     <strong className="text-[#12332d] text-sm font-semibold">{item.name}</strong>
                     {item.shade && <span className="text-xs text-[#718078]">{item.shade}</span>}
                     <span className="text-xs text-[#155b4b] font-medium">
-                      Purchased: {item.quantity} {item.productType === 'tan' ? 'Tan' : 'suits'} @ Rs. {Number(item.price ?? item.unitPrice ?? 0).toLocaleString()}{item.productType === 'tan' ? ` / meter · ${item.metersPerTan} m / Tan` : ''}
+                      Purchased: {item.quantity} {item.productType === 'tan' ? 'Tan' : 'suits'} @ Rs. {Math.round(Number(item.price ?? item.unitPrice ?? 0)).toLocaleString()}{item.productType === 'tan' ? ` / meter · ${item.metersPerTan} m / Tan` : ''}
                     </span>
                   </button>
                 ))}
@@ -309,10 +309,10 @@ export default function CustomerReturns({ bills = [], customers = [], returns = 
                       {customerNameForId(ret.customerId) || customerNameForBill(bills.find((bill) => bill.id === ret.saleId))}
                     </td>
                     <td className="px-4 sm:px-6 py-4 font-semibold text-[#155b4b]">
-                      {ret.refundType === 'khata' ? `Rs. ${Number(ret.amount || 0).toLocaleString()}` : 'Rs. 0'}
+                      {ret.refundType === 'khata' ? `Rs. ${Math.round(Number(ret.amount || 0)).toLocaleString()}` : 'Rs. 0'}
                     </td>
                     <td className="px-4 sm:px-6 py-4 font-semibold text-red-700">
-                      {ret.refundType === 'cash' ? `Rs. ${Number(ret.amount || 0).toLocaleString()}` : 'Rs. 0'}
+                      {ret.refundType === 'cash' ? `Rs. ${Math.round(Number(ret.amount || 0)).toLocaleString()}` : 'Rs. 0'}
                     </td>
                   </tr>
                 ))

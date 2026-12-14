@@ -306,7 +306,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
         </div>}
         <div className="flex justify-between items-center text-sm sm:text-base text-[#29443b]">
           <span>Sale subtotal</span>
-          <strong className="font-bold">Rs. {subtotal.toLocaleString()}</strong>
+          <strong className="font-bold">Rs. {Math.round(subtotal).toLocaleString()}</strong>
         </div>
 
         {costOpen && <div className="rounded-lg bg-[#fdf8ef] px-3 py-2 text-xs font-semibold text-[#8a5a12]">
@@ -370,7 +370,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
       <div className="my-5 p-4 sm:p-5 rounded-xl bg-[#f1f6ea] border border-[#e2ebd7] flex justify-between items-center">
         <span className="text-xs sm:text-sm font-semibold text-[#173b32] uppercase tracking-wider">{settlementBalance < 0 ? 'Refund amount' : 'Amount due'}</span>
         <strong className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#155b4b]">
-          Rs. {total.toLocaleString()}
+          Rs. {Math.round(total).toLocaleString()}
         </strong>
       </div>
 

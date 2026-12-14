@@ -6,7 +6,7 @@ import { receivingLabel } from '../../data/receiving.js'
 import ReceivingDetails from '../../components/ReceivingDetails/ReceivingDetails.jsx'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope.js'
 
-const money = (amount) => `Rs. ${Number(amount || 0).toLocaleString()}`
+const money = (amount) => `Rs. ${Math.round(Number(amount || 0)).toLocaleString()}`
 
 export default function ReceiveStock({ suppliers = [], products = [], purchases = [], cheques = [], tanTypes = [], onSave, onAddTanType }) {
   const [adding, setAdding] = useState(false)

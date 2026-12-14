@@ -31,7 +31,7 @@ export default function EmptyOrdersTable({ bills = [], customers = [], onResume,
                   </details>
                 </td>
                 <td className="px-4 sm:px-6 py-4 font-semibold text-[#173b32]">
-                  Rs. {Number(bill.total || 0).toLocaleString()}
+                  Rs. {Math.round(Number(bill.total || 0)).toLocaleString()}
                 </td>
                 <td className="px-4 sm:px-6 py-4">
                   <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 text-xs font-semibold border border-amber-200">

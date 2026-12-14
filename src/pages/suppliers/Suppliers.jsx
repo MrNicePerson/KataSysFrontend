@@ -18,8 +18,8 @@ export default function Suppliers({ suppliers = [], products = [], purchases = [
 
   const stats = [
     ['Total suppliers', suppliers.length],
-    ['Amount to pay', `Rs. ${due.toLocaleString()}`],
-    ['Advance balances', `Rs. ${suppliers.reduce((sum, s) => sum + Math.max(0, -Number(s.balance || 0)), 0).toLocaleString()}`],
+    ['Amount to pay', `Rs. ${Math.round(due).toLocaleString()}`],
+    ['Advance balances', `Rs. ${Math.round(suppliers.reduce((sum, s) => sum + Math.max(0, -Number(s.balance || 0)), 0)).toLocaleString()}`],
     ['Transactions', purchases.length + payments.length + returns.length],
   ]
 
@@ -99,7 +99,7 @@ export default function Suppliers({ suppliers = [], products = [], purchases = [
                 <span className="text-xs font-semibold text-[#718078]">Balance</span>
                 <div className="text-right">
                   <strong className={`block text-lg sm:text-xl font-bold ${balance > 0 ? 'text-red-700' : 'text-[#155b4b]'}`}>
-                    Rs. {Math.abs(balance).toLocaleString()}
+                    Rs. {Math.round(Math.abs(balance)).toLocaleString()}
                   </strong>
                   <span className="text-[11px] text-[#718078] font-medium">
                     {balance < 0 ? 'Advance paid' : balance ? 'To pay · Dena hai' : 'Settled'}
@@ -133,7 +133,7 @@ export default function Suppliers({ suppliers = [], products = [], purchases = [
                 <summary className="text-xs sm:text-sm font-semibold text-[#173b32] cursor-pointer">Receive Stock history ({supplierPurchases.length})</summary>
                 <div className="mt-3 space-y-2 max-h-96 overflow-y-auto">
                   {supplierPurchases.map((purchase) => <details key={purchase.id} className="rounded-xl border border-[#edf0eb] p-3">
-                    <summary className="text-xs font-semibold text-[#173b32] cursor-pointer">{receivingLabel(purchase)} · {purchase.date} · {purchase.items?.length || 0} products · Rs. {Number(purchase.total || 0).toLocaleString()}</summary>
+                    <summary className="text-xs font-semibold text-[#173b32] cursor-pointer">{receivingLabel(purchase)} · {purchase.date} · {purchase.items?.length || 0} products · Rs. {Math.round(Number(purchase.total || 0)).toLocaleString()}</summary>
                     <div className="mt-3"><ReceivingDetails purchase={purchase} supplier={supplier} cheques={supplierCheques.filter((cheque) => cheque.referenceId === purchase.id || cheque.purchaseId === purchase.id)} /></div>
                   </details>)}
                   {!supplierPurchases.length && <p className="text-xs text-[#718078]">No receiving bills linked.</p>}
@@ -150,7 +150,7 @@ export default function Suppliers({ suppliers = [], products = [], purchases = [
                       <div key={entry.id} className="py-2 flex justify-between items-center text-[#12332d]">
                         <span>{entry.date || '—'} · {entry.title}</span>
                         <strong className={entry.direction === 'credit' ? 'text-[#155b4b]' : 'text-red-700'}>
-                          {entry.direction === 'credit' ? '−' : '+'} Rs. {Number(entry.amount || 0).toLocaleString()}
+                          {entry.direction === 'credit' ? '−' : '+'} Rs. {Math.round(Number(entry.amount || 0)).toLocaleString()}
                         </strong>
                       </div>
                     ))

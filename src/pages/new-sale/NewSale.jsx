@@ -407,7 +407,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     if (invalidChequeDate) { invalidChequeDate.reportValidity(); setSaleMessage('Enter cheque dates as a real day/month/year date.'); return }
     const paymentSummary = calculatePaymentSummary(bill.total, payments)
     if (paymentSummary.excessPayment > 0) {
-      setSaleMessage(`Payment exceeds bill total by Rs. ${paymentSummary.excessPayment.toLocaleString()}.`)
+      setSaleMessage(`Payment exceeds bill total by Rs. ${Math.round(paymentSummary.excessPayment).toLocaleString()}.`)
       return
     }
     if (paymentSummary.bank > 0 && !bankDetails.bankName.trim()) {

@@ -5,7 +5,7 @@ import FormDialog from '../../components/FormDialog/FormDialog.jsx'
 // delivery's payment is, and the Cheque Register sees one kind of record.
 import { ChequeDetails, chequeError, totalChequeAmount } from '../../components/NewDeliveryModal/NewDeliveryModal.jsx'
 
-const money = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 const number = (value) => Number(value || 0)
 // The same details Receive stock asks for. An order that carries less would build a stock
 // product with no season, no brand or no Tan length on the day the goods arrive.

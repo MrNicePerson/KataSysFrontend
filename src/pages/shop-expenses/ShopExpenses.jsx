@@ -26,9 +26,9 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
   const withdrawals = entries.filter((entry) => entry.category === 'Personal withdrawal').reduce((sum, entry) => sum + entry.amount, 0)
   const cashExpenses = entries.filter((entry) => entry.method === 'cash').reduce((sum, entry) => sum + entry.amount, 0)
   const stats = [
-    ['Expenses & finance', `Rs. ${total.toLocaleString()}`],
-    ['Personal withdrawals', `Rs. ${withdrawals.toLocaleString()}`],
-    ['Cash expenses', `Rs. ${cashExpenses.toLocaleString()}`],
+    ['Expenses & finance', `Rs. ${Math.round(total).toLocaleString()}`],
+    ['Personal withdrawals', `Rs. ${Math.round(withdrawals).toLocaleString()}`],
+    ['Cash expenses', `Rs. ${Math.round(cashExpenses).toLocaleString()}`],
     ['Entries', entries.length.toString()],
   ]
 
@@ -65,7 +65,7 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 my-6">
         {periodStats.map(([label, value]) => <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#e2e6df] shadow-panel flex flex-col gap-1" key={label}>
           <span className="text-xs sm:text-sm font-medium text-[#718078]">{label}</span>
-          <strong className="text-lg sm:text-xl lg:text-2xl font-bold text-[#173b32]">Rs. {Number(value).toLocaleString()}</strong>
+          <strong className="text-lg sm:text-xl lg:text-2xl font-bold text-[#173b32]">Rs. {Math.round(Number(value)).toLocaleString()}</strong>
         </div>)}
       </div>
 
@@ -100,7 +100,7 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{entry.description || '—'}</td>
                   <td className="px-4 sm:px-6 py-4 capitalize">{entry.method}</td>
                   <td className="px-4 sm:px-6 py-4 text-right font-bold text-[#155b4b]">
-                    Rs. {entry.amount.toLocaleString()}
+                    Rs. {entry.Math.round(amount).toLocaleString()}
                   </td>
                 </tr>
               ))

@@ -110,7 +110,7 @@ export default function ChequeRegister({ cheques = [], customers = [], suppliers
   }
 
   const groups = activeTab === 'supplier' ? [['Supplier cheques', 'given']] : activeTab === 'customer' ? [['Customer cheques', 'received']] : []
-  const money = (amount) => `Rs. ${Number(amount || 0).toLocaleString()}`
+  const money = (amount) => `Rs. ${Math.round(Number(amount || 0)).toLocaleString()}`
 
   return (
     <main className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-12 py-6 sm:py-8 lg:py-10">

@@ -1,7 +1,7 @@
 import { Printer } from 'lucide-react'
 import { receivingLabel } from '../../data/receiving.js'
 
-const money = (amount) => `Rs. ${Number(amount || 0).toLocaleString()}`
+const money = (amount) => `Rs. ${Math.round(Number(amount || 0)).toLocaleString()}`
 const articleOf = (item) => item.articleName || item.articleNumber || item.article || item.code
 
 export default function ReceivingDetails({ purchase, supplier, cheques = [] }) {

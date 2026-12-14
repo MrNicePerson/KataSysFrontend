@@ -111,7 +111,7 @@ function ReviewEditBillDialog({ bill, products, onClose, onUpdateBill, onUpdateR
                     </label>
                   </div>
                 ) : (
-                  <p className="text-sm text-[#718078]">Quantity: {item.quantity} {item.productType === 'tan' ? 'Tan' : ''} · Rate: Rs. {Number(item.unitPrice ?? item.price ?? 0).toLocaleString()}{item.productType === 'tan' ? ` / meter · ${item.metersPerTan} m / Tan` : ''}</p>
+                  <p className="text-sm text-[#718078]">Quantity: {item.quantity} {item.productType === 'tan' ? 'Tan' : ''} · Rate: Rs. {Math.round(Number(item.unitPrice ?? item.price ?? 0)).toLocaleString()}{item.productType === 'tan' ? ` / meter · ${item.metersPerTan} m / Tan` : ''}</p>
                 )}
               </article>
             ))}

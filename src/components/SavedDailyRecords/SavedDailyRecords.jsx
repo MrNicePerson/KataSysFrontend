@@ -25,9 +25,9 @@ export default function SavedDailyRecords({ records = [], onDelete }) {
                 <tr key={record.id} className="hover:bg-[#f8faf7]">
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{record.date}</td>
                   <td className="px-4 sm:px-6 py-4 font-semibold text-[#173b32] capitalize">{record.type}</td>
-                  <td className="px-4 sm:px-6 py-4 font-medium">Rs. {record.expected.toLocaleString()}</td>
-                  <td className="px-4 sm:px-6 py-4 font-medium">Rs. {record.actual.toLocaleString()}</td>
-                  <td className="px-4 sm:px-6 py-4 font-bold text-[#155b4b]">Rs. {record.difference.toLocaleString()}</td>
+                  <td className="px-4 sm:px-6 py-4 font-medium">Rs. {Math.round(record.expected).toLocaleString()}</td>
+                  <td className="px-4 sm:px-6 py-4 font-medium">Rs. {Math.round(record.actual).toLocaleString()}</td>
+                  <td className="px-4 sm:px-6 py-4 font-bold text-[#155b4b]">Rs. {record.Math.round(difference).toLocaleString()}</td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{record.note || '—'}</td>
                   {hasDeleteAction && !record.finalized && (
                     <td className="px-4 sm:px-6 py-4 text-right">

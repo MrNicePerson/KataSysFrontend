@@ -128,7 +128,7 @@ function SeasonField({ value, onChange, error }) {
 }
 
 const money = (amount) =>
-  `Rs. ${Number(amount).toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `Rs. ${Math.round(Number(amount)).toLocaleString()}`;
 
 export function DeliveryCart({ items, onRemove, onUpdate, editable = false, append = false }) {
   const [query, setQuery] = useState('');
@@ -217,7 +217,7 @@ export function AddedStockCard({ items, onRemove, onUpdate, editable = false, sh
                   <dt className="text-xs text-[#718078]">Quantity</dt>
                   <dd className="mt-0.5 font-semibold">{editable ? <input aria-label={item.productType === 'tan' ? 'Quantity (Tan)' : 'Quantity'} type="number" min="1" step="1" className="w-full px-2 py-1 rounded border border-[#dfe4dc]" value={item.quantity} onFocus={() => { if (Number(item.quantity) === 1) onUpdate(item.id, "quantity", "") }} onBlur={() => { if (item.quantity === "") onUpdate(item.id, "quantity", "1") }} onChange={(event) => onUpdate(item.id, "quantity", event.target.value)} /> : `${item.quantity} ${item.productType === 'tan' ? 'Tan' : item.quantity === 1 ? 'suit' : 'suits'}`}</dd>
                 </div>
-                {item.productType === 'tan' && <div className="col-span-2 text-[#52645c]">{item.tanType} · {item.metersPerTan} m / Tan · Buy Rs. {Number(item.buyPricePerMeter || 0).toFixed(2)} / m · Sale Rs. {Number(item.salePricePerMeter || 0).toFixed(2)} / m</div>}
+                {item.productType === 'tan' && <div className="col-span-2 text-[#52645c]">{item.tanType} · {item.metersPerTan} m / Tan · Buy Rs. {Number(item.buyPricePerMeter || 0).toFixed(0)} / m · Sale Rs. {Number(item.salePricePerMeter || 0).toFixed(0)} / m</div>}
                 <div className="min-w-0">
                   <dt className="text-xs text-[#718078]">{item.productType === 'tan' ? 'Buy price per Tan' : 'Cost per suit'}</dt>
                   <dd className="mt-0.5 font-semibold tabular-nums break-words">{editable ? <input aria-label={item.productType === 'tan' ? 'Buy price per Tan' : 'Purchase price per suit'} type="number" min="0" step="0.01" placeholder="0" className="w-full px-2 py-1 rounded border border-[#dfe4dc]" value={item.unitCost} onChange={(event) => onUpdate(item.id, "unitCost", event.target.value)} /> : money(item.unitCost)}</dd>
@@ -926,7 +926,7 @@ export default function NewDeliveryModal({
                   error={errors.salePrice}
                 />
               </div>
-              {productType === 'tan' && <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#e2f5f3] p-3 text-sm"><div>Buy price / meter<strong className="block">Rs. {(Number(unitCost || 0) / Number(metersPerTan || 1)).toFixed(2)}</strong></div><div>Sale price / meter<strong className="block">Rs. {(Number(salePrice || 0) / Number(metersPerTan || 1)).toFixed(2)}</strong></div></div>}
+              {productType === 'tan' && <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#e2f5f3] p-3 text-sm"><div>Buy price / meter<strong className="block">Rs. {(Number(unitCost || 0) / Number(metersPerTan || 1)).toFixed(0)}</strong></div><div>Sale price / meter<strong className="block">Rs. {(Number(salePrice || 0) / Number(metersPerTan || 1)).toFixed(0)}</strong></div></div>}
 
               <button
                 className="w-full h-11 rounded-xl bg-[#155b4b] hover:bg-[#104b3e] text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs active:scale-98"

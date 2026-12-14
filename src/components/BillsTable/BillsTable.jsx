@@ -52,14 +52,14 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
                   <td className="px-4 sm:px-6 py-4 font-medium">{bill.customer}</td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{bill.date}</td>
                   <td className="px-4 sm:px-6 py-4 font-semibold text-[#173b32]">
-                    Rs. {Number(bill.total || 0).toLocaleString()}
+                    Rs. {Math.round(Number(bill.total || 0)).toLocaleString()}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-medium">
-                    Rs. {Number(bill.paid || 0).toLocaleString()}
+                    Rs. {Math.round(Number(bill.paid || 0)).toLocaleString()}
                   </td>
                   <td className="px-4 sm:px-6 py-4 font-medium">
                     {Number(bill.due || 0) > 0
-                      ? <span className="text-red-700">Rs. {Number(bill.due).toLocaleString()}</span>
+                      ? <span className="text-red-700">Rs. {Math.round(Number(bill.due)).toLocaleString()}</span>
                       : <span className="text-[#c0c8c3]">—</span>}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078] text-xs">

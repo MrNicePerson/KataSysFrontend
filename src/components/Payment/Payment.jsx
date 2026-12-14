@@ -12,7 +12,7 @@ export const BANK_OPTIONS = [
   { name: 'HBL', logo: '/hbl-logo.png' },
 ]
 
-const money = (value) => `Rs. ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 
 export default function Payment({ total, payments, cheques = [], bankDetails = {}, method = 'cash', onMethodChange, onChange, onChequesChange, onBankDetailsChange }) {
   const { cashAndBankReceived, uncoveredBalance, excessPayment } = calculatePaymentSummary(total, payments)

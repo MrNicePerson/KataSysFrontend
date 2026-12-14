@@ -22,7 +22,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
   }
 
   const num = (value) => Number(value || 0)
-  const plainMoney = (value) => num(value).toLocaleString()
+  const plainMoney = (value) => Math.round(num(value)).toLocaleString()
   const receiptDate = (value) => {
     if (!value) return '—'
     const parts = String(value).slice(0, 10).split('-')
