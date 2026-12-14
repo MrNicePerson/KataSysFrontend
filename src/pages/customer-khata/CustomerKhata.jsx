@@ -18,6 +18,9 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
   const [adjustmentDraft, setAdjustmentDraft] = useState(null)
   const [modalError, setModalError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [printFilter, setPrintFilter] = useState('')
+  const [printCityFilter, setPrintCityFilter] = useState('')
+  const [showPrintMenu, setShowPrintMenu] = useState(false)
   const paymentKey = useRef(null)
   const adjustmentKey = useRef(null)
   const displayed = customers.filter((customer) => customer.active !== false && `${customer.name} ${customer.city || ''} ${customer.phone || ''}`.toLowerCase().includes(query.toLowerCase()))
@@ -144,7 +147,30 @@ export default function CustomerKhata({ customers = [], payments = [], accountAd
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-        <button className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#155b4b] bg-white px-4 text-xs font-semibold text-[#155b4b] sm:text-sm" type="button" onClick={() => window.print()}><Printer size={16} />Print all customers</button>
+        <div className="relative">
+            <button className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#155b4b] bg-white px-4 text-xs font-semibold text-[#155b4b] sm:text-sm" type="button" onClick={() => setShowPrintMenu(!showPrintMenu)}>
+              <Printer size={16} /> Print all customers
+            </button>
+            {showPrintMenu && <><div className="fixed inset-0 z-40" onClick={() => setShowPrintMenu(false)} /><div className="absolute left-0 top-full z-50 mt-1 w-72 rounded-xl border border-[#e2e6df] bg-white p-3 shadow-xl">
+              <p className="mb-2 text-xs font-bold text-[#718078] uppercase">Filter customers to print</p>
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="printFilter" value="" checked={printFilter === ''} onChange={() => setPrintFilter('')} /> All customers</label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="printFilter" value="with-balance" checked={printFilter === 'with-balance'} onChange={() => setPrintFilter('with-balance')} /> With balance (khata)</label>
+                <label className="flex items-center gap-2 text-sm cursor-pointer"><input type="radio" name="printFilter" value="without-balance" checked={printFilter === 'without-balance'} onChange={() => setPrintFilter('without-balance')} /> Without balance (settled)</label>
+              </div>
+              <div className="mt-3 border-t border-[#edf0eb] pt-3">
+                <p className="mb-1 text-xs font-bold text-[#718078] uppercase">City filter</p>
+                <select value={printCityFilter} onChange={(e) => setPrintCityFilter(e.target.value)} className="h-9 w-full rounded-lg border border-[#dfe4dc] bg-white px-2 text-sm">
+                  <option value="">All cities</option>
+                  {cities.map(city => <option key={city} value={city}>{city}</option>)}
+                </select>
+              </div>
+              <div className="mt-3 flex items-center justify-between">
+                <span className="text-xs text-[#718078]">{printCustomers.length} customers</span>
+                <button type="button" onClick={() => { setShowPrintMenu(false); setTimeout(() => window.print(), 100) }} className="h-9 rounded-lg bg-[#155b4b] px-4 text-xs font-bold text-white">Print</button>
+              </div>
+            </div></>}
+          </div>
         <button
           className="h-11 px-4 rounded-xl bg-[#155b4b] text-white text-xs sm:text-sm font-semibold"
           type="button"
