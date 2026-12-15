@@ -12,6 +12,34 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
   weekStartDate.setDate(todayDate.getDate() - dayOfWeek + 1)
   const weekStart = localDateString(weekStartDate)
   const monthStart = `${today.slice(0, 7)}-01`
+
+  const [filterMode, setFilterMode] = useState('all')
+  const [customFrom, setCustomFrom] = useState(today)
+  const [customTo, setCustomTo] = useState(today)
+
+  const activeRange = (() => {
+    if (filterMode === 'today') return { from: today, to: today }
+    if (filterMode === 'week') return { from: weekStart, to: today }
+    if (filterMode === 'month') return { from: monthStart, to: today }
+    if (filterMode === 'custom') {
+      const from = customFrom || customTo || today
+      const to = customTo || customFrom || today
+      return from <= to ? { from, to } : { from: to, to: from }
+    }
+    return null
+  })()
+
+  const inRange = (entry) => {
+    if (!activeRange) return true
+    const date = String(entry.date || '').slice(0, 10)
+    return date >= activeRange.from && date <= activeRange.to
+  }
+
+  const visibleEntries = entries
+    .filter(inRange)
+    .slice()
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+
   const expenseEntries = entries.filter((entry) => ['expense', 'drawing', 'family-drawing'].includes(entry.type) || Boolean(entry.category))
   const expenseTotalFor = (from, to) => expenseEntries.reduce((sum, entry) => {
     const date = String(entry.date || '').slice(0, 10)
@@ -22,14 +50,22 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
     ['This week', expenseTotalFor(weekStart, today)],
     ['This month', expenseTotalFor(monthStart, today)],
   ]
-  const total = entries.reduce((sum, entry) => sum + entry.amount, 0)
-  const withdrawals = entries.filter((entry) => entry.category === 'Personal withdrawal').reduce((sum, entry) => sum + entry.amount, 0)
-  const cashExpenses = entries.filter((entry) => entry.method === 'cash').reduce((sum, entry) => sum + entry.amount, 0)
+  const total = visibleEntries.reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
+  const withdrawals = visibleEntries.filter((entry) => entry.category === 'Personal withdrawal').reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
+  const cashExpenses = visibleEntries.filter((entry) => entry.method === 'cash').reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
   const stats = [
     ['Expenses & finance', `Rs. ${Math.round(total).toLocaleString()}`],
     ['Personal withdrawals', `Rs. ${Math.round(withdrawals).toLocaleString()}`],
     ['Cash expenses', `Rs. ${Math.round(cashExpenses).toLocaleString()}`],
-    ['Entries', entries.length.toString()],
+    ['Entries', visibleEntries.length.toString()],
+  ]
+
+  const filterButtons = [
+    { key: 'all', label: 'All' },
+    { key: 'today', label: 'Today' },
+    { key: 'week', label: 'This week' },
+    { key: 'month', label: 'This month' },
+    { key: 'custom', label: 'Custom' },
   ]
 
   const addExpense = async (expense) => {
@@ -69,6 +105,60 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
         </div>)}
       </div>
 
+      <div className="my-6 p-4 sm:p-5 rounded-2xl bg-white border border-[#e2e6df] shadow-panel flex flex-col gap-3 sm:gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs sm:text-sm font-semibold text-[#718078] mr-1">Filter:</span>
+          {filterButtons.map((btn) => (
+            <button
+              key={btn.key}
+              type="button"
+              onClick={() => setFilterMode(btn.key)}
+              className={`px-3 h-9 rounded-xl text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
+                filterMode === btn.key
+                  ? 'bg-[#155b4b] text-white border-[#155b4b]'
+                  : 'bg-white text-[#173b32] border-[#dfe4dc] hover:bg-[#f6f8f1]'
+              }`}
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
+        {filterMode === 'custom' && (
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+            <label className="flex flex-col gap-1 text-xs font-semibold text-[#173b32]">
+              <span>From</span>
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className="h-10 px-3 rounded-xl border border-[#dfe4dc] bg-white text-sm text-[#173b32] focus:outline-none focus:border-[#155b4b]"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-[#173b32]">
+              <span>To</span>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className="h-10 px-3 rounded-xl border border-[#dfe4dc] bg-white text-sm text-[#173b32] focus:outline-none focus:border-[#155b4b]"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => { setCustomFrom(today); setCustomTo(today) }}
+              className="h-10 px-3 rounded-xl border border-[#dfe4dc] text-xs font-semibold text-[#12332d] hover:bg-[#f6f8f1] cursor-pointer"
+            >
+              Today only
+            </button>
+          </div>
+        )}
+        {activeRange && (
+          <p className="text-xs text-[#718078]">
+            Showing <strong className="text-[#173b32]">{visibleEntries.length}</strong> entries from <strong className="text-[#173b32]">{activeRange.from}</strong> to <strong className="text-[#173b32]">{activeRange.to}</strong>.
+          </p>
+        )}
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 my-6">
         {stats.map(([label, value]) => (
           <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#e2e6df] shadow-panel flex flex-col gap-1" key={label}>
@@ -91,8 +181,8 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
             </tr>
           </thead>
           <tbody className="divide-y divide-[#edf0eb]">
-            {entries.length ? (
-              entries.map((entry) => (
+            {visibleEntries.length ? (
+              visibleEntries.map((entry) => (
                 <tr key={entry.id} className="hover:bg-[#f8faf7]">
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{entry.date}</td>
                   <td className="px-4 sm:px-6 py-4 font-semibold text-[#173b32]">{entry.category || entry.type}</td>
@@ -107,7 +197,7 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
             ) : (
               <tr>
                 <td colSpan="6" className="px-4 sm:px-6 py-8 text-center text-[#718078]">
-                  Nothing here yet.
+                  No entries for this date range.
                 </td>
               </tr>
             )}
