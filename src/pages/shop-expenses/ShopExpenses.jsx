@@ -100,7 +100,7 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{entry.description || '—'}</td>
                   <td className="px-4 sm:px-6 py-4 capitalize">{entry.method}</td>
                   <td className="px-4 sm:px-6 py-4 text-right font-bold text-[#155b4b]">
-                    Rs. {entry.Math.round(amount).toLocaleString()}
+                    Rs. {Math.round(Number(entry.amount || 0)).toLocaleString()}
                   </td>
                 </tr>
               ))

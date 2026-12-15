@@ -18,24 +18,49 @@ import { createTripleRightShortcut, navigationReturnTarget } from './src/keyboar
 import { runSingleFlight } from './src/keyboard/singleFlight.js'
 import { hasModulePermission, hasModuleView } from './src/permissions.js'
 
-const NewSale = lazy(() => import('./src/pages/new-sale/NewSale.jsx'))
-const NewCustomer = lazy(() => import('./src/pages/new-customer/NewCustomer.jsx'))
-const BillsReceipts = lazy(() => import('./src/pages/bills-receipts/BillsReceipts.jsx'))
-const BillReceipt = lazy(() => import('./src/pages/bill-receipt/BillReceipt.jsx'))
-const CustomerReturns = lazy(() => import('./src/pages/customer-returns/CustomerReturns.jsx'))
-const OrdersHeld = lazy(() => import('./src/pages/orders-held/OrdersHeld.jsx'))
-const StockProducts = lazy(() => import('./src/pages/stock-products/StockProducts.jsx'))
-const ReceiveStock = lazy(() => import('./src/pages/receive-stock/ReceiveStock.jsx'))
-const Suppliers = lazy(() => import('./src/pages/suppliers/Suppliers.jsx'))
-const CustomerKhata = lazy(() => import('./src/pages/customer-khata/CustomerKhata.jsx'))
-const ChequeRegister = lazy(() => import('./src/pages/cheque-register/ChequeRegister.jsx'))
-const ShopExpenses = lazy(() => import('./src/pages/shop-expenses/ShopExpenses.jsx'))
-const DailyClosing = lazy(() => import('./src/pages/daily-closing/DailyClosing.jsx'))
-const Reports = lazy(() => import('./src/pages/reports/Reports.jsx'))
-const Settings = lazy(() => import('./src/pages/settings/Settings.jsx'))
-const Claims = lazy(() => import('./src/pages/claims/Claims.jsx'))
-const SupplierReturns = lazy(() => import('./src/pages/supplier-returns/SupplierReturns.jsx'))
-const PurchaseOrders = lazy(() => import('./src/pages/purchase-orders/PurchaseOrders.jsx'))
+const CHUNK_RELOAD_KEY = 'kata:chunk-reload-attempt'
+function lazyWithReload(factory) {
+  return lazy(() =>
+    factory().catch((err) => {
+      const message = String(err?.message || err || '')
+      const isChunkError =
+        err?.name === 'ChunkLoadError' ||
+        /Failed to fetch dynamically imported module/i.test(message) ||
+        /Importing a module script failed/i.test(message) ||
+        /error loading dynamically imported module/i.test(message)
+      if (isChunkError && typeof window !== 'undefined') {
+        try {
+          const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0)
+          if (Date.now() - last > 10000) {
+            sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()))
+            window.location.reload()
+            return { default: () => null }
+          }
+        } catch {}
+      }
+      throw err
+    })
+  )
+}
+
+const NewSale = lazyWithReload(() => import('./src/pages/new-sale/NewSale.jsx'))
+const NewCustomer = lazyWithReload(() => import('./src/pages/new-customer/NewCustomer.jsx'))
+const BillsReceipts = lazyWithReload(() => import('./src/pages/bills-receipts/BillsReceipts.jsx'))
+const BillReceipt = lazyWithReload(() => import('./src/pages/bill-receipt/BillReceipt.jsx'))
+const CustomerReturns = lazyWithReload(() => import('./src/pages/customer-returns/CustomerReturns.jsx'))
+const OrdersHeld = lazyWithReload(() => import('./src/pages/orders-held/OrdersHeld.jsx'))
+const StockProducts = lazyWithReload(() => import('./src/pages/stock-products/StockProducts.jsx'))
+const ReceiveStock = lazyWithReload(() => import('./src/pages/receive-stock/ReceiveStock.jsx'))
+const Suppliers = lazyWithReload(() => import('./src/pages/suppliers/Suppliers.jsx'))
+const CustomerKhata = lazyWithReload(() => import('./src/pages/customer-khata/CustomerKhata.jsx'))
+const ChequeRegister = lazyWithReload(() => import('./src/pages/cheque-register/ChequeRegister.jsx'))
+const ShopExpenses = lazyWithReload(() => import('./src/pages/shop-expenses/ShopExpenses.jsx'))
+const DailyClosing = lazyWithReload(() => import('./src/pages/daily-closing/DailyClosing.jsx'))
+const Reports = lazyWithReload(() => import('./src/pages/reports/Reports.jsx'))
+const Settings = lazyWithReload(() => import('./src/pages/settings/Settings.jsx'))
+const Claims = lazyWithReload(() => import('./src/pages/claims/Claims.jsx'))
+const SupplierReturns = lazyWithReload(() => import('./src/pages/supplier-returns/SupplierReturns.jsx'))
+const PurchaseOrders = lazyWithReload(() => import('./src/pages/purchase-orders/PurchaseOrders.jsx'))
 
 const pagePermissions = {
   'new-sale': 'sales',
