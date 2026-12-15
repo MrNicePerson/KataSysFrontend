@@ -134,10 +134,18 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
             {
               name: 'category',
               label: 'Category',
+              freeform: true,
+              placeholder: 'Type a new category or pick one',
               options: [
                 { value: 'Shop expense', label: 'Shop expense' },
                 { value: 'Personal withdrawal', label: 'Personal withdrawal' },
                 { value: 'Utilities', label: 'Utilities' },
+                { value: 'Rent', label: 'Rent' },
+                { value: 'Salaries', label: 'Salaries' },
+                { value: 'Transport', label: 'Transport' },
+                { value: 'Repairs', label: 'Repairs' },
+                { value: 'Tea / Food', label: 'Tea / Food' },
+                { value: 'Misc', label: 'Misc' },
               ],
             },
             { name: 'paidTo', label: 'Paid to', required: false },

@@ -72,7 +72,26 @@ export default function FormDialog({ title, fields, onClose, onSave, onDelete, d
             {fields.map((field) => (
               <label className="flex flex-col gap-1.5 text-xs sm:text-sm font-semibold text-[#173b32]" key={field.name}>
                 <span>{field.label}</span>
-                {field.options ? (
+                {field.options && field.freeform ? (
+                  <>
+                    <input
+                      name={field.name}
+                      type="text"
+                      list={`${field.name}-options`}
+                      defaultValue={field.defaultValue ?? ''}
+                      placeholder={field.placeholder ?? 'Type or pick from list'}
+                      required={field.required !== false}
+                      className="w-full h-11 px-3.5 rounded-xl border border-[#dfe4dc] bg-white text-sm text-[#173b32] focus:outline-none focus:border-[#155b4b]"
+                    />
+                    <datalist id={`${field.name}-options`}>
+                      {field.options.map((option) => (
+                        <option value={option.value} key={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </datalist>
+                  </>
+                ) : field.options ? (
                   <select
                     name={field.name}
                     defaultValue={field.defaultValue ?? field.options[0].value}
