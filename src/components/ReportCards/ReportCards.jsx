@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { reportCards } from '../../data/reportCards.js'
-import { inPeriod } from '../../data/reportSummary.js'
+import { inPeriod, periodFigures } from '../../data/reportSummary.js'
 
 const tones = {
   green: 'border-[#d2e4ce] bg-[#f7faf5] text-[#155b4b]',
@@ -20,8 +20,7 @@ function paymentLabel(bill) {
   return parts.join(' + ') || '—'
 }
 
-function SalesDetailModal({ sales, title, onClose }) {
-  const totalAmount = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0)
+function ModalShell({ title, subtitle, onClose, children }) {
   return (
     <div
       className="fixed inset-0 z-50 bg-[#203832]/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
@@ -37,7 +36,7 @@ function SalesDetailModal({ sales, title, onClose }) {
         <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#edf0eb]">
           <div>
             <h2 className="text-[#173b32] text-xl font-bold">{title}</h2>
-            <p className="text-xs text-[#718078] mt-0.5">{sales.length} {sales.length === 1 ? 'bill' : 'bills'} · Total {money(totalAmount)}</p>
+            {subtitle && <p className="text-xs text-[#718078] mt-0.5">{subtitle}</p>}
           </div>
           <button
             type="button"
@@ -46,10 +45,21 @@ function SalesDetailModal({ sales, title, onClose }) {
             onClick={onClose}
           >×</button>
         </div>
+        {children}
+      </section>
+    </div>
+  )
+}
 
-        {sales.length === 0 ? (
-          <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
-        ) : (
+function SalesDetailModal({ sales, netSales, returnsTotal, title, onClose }) {
+  const billsTotal = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0)
+  const totalDue = sales.reduce((sum, sale) => sum + Number(sale.due || 0), 0)
+  return (
+    <ModalShell title={title} subtitle={`${sales.length} ${sales.length === 1 ? 'bill' : 'bills'} · Net sales ${money(netSales)}`} onClose={onClose}>
+      {sales.length === 0 ? (
+        <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
+      ) : (
+        <>
           <div className="overflow-x-auto rounded-xl border border-[#e2e6df]">
             <table className="w-full text-left text-xs sm:text-sm text-[#12332d] min-w-[500px]">
               <thead className="bg-[#f7faf5] border-b border-[#e2e6df] text-[#718078] uppercase text-[11px] font-bold tracking-wider">
@@ -78,39 +88,109 @@ function SalesDetailModal({ sales, title, onClose }) {
               </tbody>
               <tfoot className="bg-[#f7faf5] border-t border-[#e2e6df]">
                 <tr className="font-bold text-[#173b32]">
-                  <td className="px-4 py-3" colSpan={2}>Total</td>
-                  <td className="px-4 py-3 text-right">{money(totalAmount)}</td>
+                  <td className="px-4 py-3" colSpan={2}>Bills total</td>
+                  <td className="px-4 py-3 text-right">{money(billsTotal)}</td>
                   <td className="px-4 py-3"></td>
-                  <td className="px-4 py-3 text-right text-red-700">
-                    {money(sales.reduce((sum, sale) => sum + Number(sale.due || 0), 0))}
-                  </td>
+                  <td className="px-4 py-3 text-right text-red-700">{money(totalDue)}</td>
+                </tr>
+                {returnsTotal > 0 && (
+                  <tr className="text-amber-700 text-xs">
+                    <td className="px-4 py-2" colSpan={2}>Less: customer returns</td>
+                    <td className="px-4 py-2 text-right">− {money(returnsTotal)}</td>
+                    <td className="px-4 py-2" colSpan={2}></td>
+                  </tr>
+                )}
+                <tr className="font-bold text-[#155b4b] border-t border-[#e2e6df]">
+                  <td className="px-4 py-3" colSpan={2}>Net sales</td>
+                  <td className="px-4 py-3 text-right">{money(netSales)}</td>
+                  <td className="px-4 py-3" colSpan={2}></td>
                 </tr>
               </tfoot>
             </table>
           </div>
-        )}
-      </section>
-    </div>
+          {returnsTotal > 0 && (
+            <p className="mt-3 text-[11px] text-[#718078] leading-snug">
+              Net sales = bills total minus customer returns. This matches the Sales figure on the card.
+            </p>
+          )}
+        </>
+      )}
+    </ModalShell>
+  )
+}
+
+function ExpensesDetailModal({ expenses, title, onClose }) {
+  const totalAmount = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0)
+  return (
+    <ModalShell title={title} subtitle={`${expenses.length} ${expenses.length === 1 ? 'expense' : 'expenses'} · Total ${money(totalAmount)}`} onClose={onClose}>
+      {expenses.length === 0 ? (
+        <p className="py-8 text-center text-[#718078] text-sm">No expenses in this period.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[#e2e6df]">
+          <table className="w-full text-left text-xs sm:text-sm text-[#12332d] min-w-[400px]">
+            <thead className="bg-[#fdf8ef] border-b border-[#f0d9b5] text-[#8a5a12] uppercase text-[11px] font-bold tracking-wider">
+              <tr>
+                <th className="px-4 py-3">Category</th>
+                <th className="px-4 py-3">Description</th>
+                <th className="px-4 py-3">Paid to</th>
+                <th className="px-4 py-3 text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#edf0eb]">
+              {expenses.map((entry) => (
+                <tr key={entry.id} className="hover:bg-[#fefcf7] transition-colors">
+                  <td className="px-4 py-3 font-bold text-[#8a5a12] whitespace-nowrap">{entry.category || 'Other'}</td>
+                  <td className="px-4 py-3 font-medium text-[#12332d]">{entry.description || '—'}</td>
+                  <td className="px-4 py-3 text-[#718078]">{entry.paidTo || '—'}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-[#8a5a12]">{money(entry.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-[#fdf8ef] border-t border-[#f0d9b5]">
+              <tr className="font-bold text-[#8a5a12]">
+                <td className="px-4 py-3" colSpan={3}>Total</td>
+                <td className="px-4 py-3 text-right">{money(totalAmount)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </ModalShell>
   )
 }
 
 export default function ReportCards({ database = {}, today = '', monthStart = '' }) {
-  const [salesModal, setSalesModal] = useState(null)
+  const [detailModal, setDetailModal] = useState(null)
   const cards = reportCards(database, today, monthStart)
 
   const openSalesDetail = (period) => {
     const from = period === 'day' ? today : monthStart
     const to = today
     const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
+    const figures = periodFigures(database, from, to)
     const title = period === 'day' ? "Today's Sales" : 'This Month\'s Sales'
-    setSalesModal({ sales, title })
+    setDetailModal({ type: 'sales', sales, netSales: figures.netSales, returnsTotal: figures.returns.total, title })
+  }
+
+  const openExpensesDetail = (period) => {
+    const from = period === 'day' ? today : monthStart
+    const to = today
+    const expenses = (database.expenses || []).filter((entry) => inPeriod(entry, from, to))
+    const title = period === 'day' ? "Today's Expenses" : 'This Month\'s Expenses'
+    setDetailModal({ type: 'expenses', expenses, title })
+  }
+
+  const clickable = (cardKey) => cardKey === 'sales' || cardKey === 'expenses'
+  const handleClick = (cardKey, period) => {
+    if (cardKey === 'sales') openSalesDetail(period)
+    else if (cardKey === 'expenses') openExpensesDetail(period)
   }
 
   return (
     <>
       <section aria-label="Today and this month" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 mb-6">
         {cards.map((card) => {
-          const isSales = card.key === 'sales'
+          const isClickable = clickable(card.key)
           return (
             <article key={card.key} className={`rounded-2xl border p-5 sm:p-6 shadow-panel ${tones[card.tone] || tones.green}`}>
               <p className="text-[11px] font-bold uppercase tracking-[2px] opacity-70">{card.label}</p>
@@ -124,21 +204,21 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
               ) : (
                 <>
                   <div
-                    className={isSales ? 'mt-3 cursor-pointer group' : 'mt-3'}
-                    onClick={isSales ? () => openSalesDetail('day') : undefined}
-                    title={isSales ? 'Click to see bill details' : undefined}
+                    className={isClickable ? 'mt-3 cursor-pointer group' : 'mt-3'}
+                    onClick={isClickable ? () => handleClick(card.key, 'day') : undefined}
+                    title={isClickable ? 'Click to see details' : undefined}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">Today</p>
-                    <p className={`text-2xl sm:text-3xl font-bold tabular-nums break-words ${isSales ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.day}</p>
+                    <p className={`text-2xl sm:text-3xl font-bold tabular-nums break-words ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.day}</p>
                     <p className="mt-0.5 text-[11px] opacity-70">{card.dayNote}</p>
                   </div>
 
-                  <div className={`mt-4 border-t pt-3 border-current/15 ${isSales ? 'cursor-pointer group' : ''}`}
-                    onClick={isSales ? () => openSalesDetail('month') : undefined}
-                    title={isSales ? 'Click to see bill details' : undefined}
+                  <div className={`mt-4 border-t pt-3 border-current/15 ${isClickable ? 'cursor-pointer group' : ''}`}
+                    onClick={isClickable ? () => handleClick(card.key, 'month') : undefined}
+                    title={isClickable ? 'Click to see details' : undefined}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">This month</p>
-                    <p className={`text-lg sm:text-xl font-bold tabular-nums break-words ${isSales ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.month}</p>
+                    <p className={`text-lg sm:text-xl font-bold tabular-nums break-words ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.month}</p>
                     <p className="mt-0.5 text-[11px] opacity-70">{card.monthNote}</p>
                   </div>
                 </>
@@ -150,11 +230,21 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
         })}
       </section>
 
-      {salesModal && (
+      {detailModal?.type === 'sales' && (
         <SalesDetailModal
-          sales={salesModal.sales}
-          title={salesModal.title}
-          onClose={() => setSalesModal(null)}
+          sales={detailModal.sales}
+          netSales={detailModal.netSales}
+          returnsTotal={detailModal.returnsTotal}
+          title={detailModal.title}
+          onClose={() => setDetailModal(null)}
+        />
+      )}
+
+      {detailModal?.type === 'expenses' && (
+        <ExpensesDetailModal
+          expenses={detailModal.expenses}
+          title={detailModal.title}
+          onClose={() => setDetailModal(null)}
         />
       )}
     </>
