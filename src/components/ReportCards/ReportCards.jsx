@@ -195,28 +195,28 @@ function ExpensesDetailModal({ expenses, title, onClose }) {
   )
 }
 
-export default function ReportCards({ database = {}, today = '', monthStart = '' }) {
+export default function ReportCards({ database = {}, today = '', monthStart = '', allTime = false }) {
   const [detailModal, setDetailModal] = useState(null)
-  const cards = reportCards(database, today, monthStart)
+  const cards = reportCards(database, allTime ? '' : today, allTime ? '' : monthStart)
 
   const openDetail = (cardKey, period) => {
-    const from = period === 'day' ? today : monthStart
-    const to = today
+    const from = allTime ? '' : period === 'day' ? today : monthStart
+    const to = allTime ? '' : today
     if (cardKey === 'sales') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
         .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
       const figures = periodFigures(database, from, to)
-      const title = period === 'day' ? "Today's Sales" : 'This Month\'s Sales'
+      const title = allTime ? 'All Sales' : period === 'day' ? "Selected Day's Sales" : 'Selected Month\'s Sales'
       setDetailModal({ type: 'sales', sales, billsTotal: figures.billsTotal, title })
     } else if (cardKey === 'profit') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
         .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
       const figures = { ...periodFigures(database, from, to), products: database.products || [] }
-      const title = period === 'day' ? "Today's Profit" : 'This Month\'s Profit'
+      const title = allTime ? 'All Profit' : period === 'day' ? "Selected Day's Profit" : 'Selected Month\'s Profit'
       setDetailModal({ type: 'profit', sales, figures, title })
     } else if (cardKey === 'expenses') {
       const expenses = (database.expenses || []).filter((entry) => inPeriod(entry, from, to))
-      const title = period === 'day' ? "Today's Expenses" : 'This Month\'s Expenses'
+      const title = allTime ? 'All Expenses' : period === 'day' ? "Selected Day's Expenses" : 'Selected Month\'s Expenses'
       setDetailModal({ type: 'expenses', expenses, title })
     }
   }
@@ -245,19 +245,19 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
                     onClick={isClickable ? () => openDetail(card.key, 'day') : undefined}
                     title={isClickable ? 'Click to see details' : undefined}
                   >
-                    <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">Today</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">{allTime ? 'All time' : 'Selected day'}</p>
                     <p className={`text-2xl sm:text-3xl font-bold tabular-nums break-words ${valueTones[card.dayTone] || ''} ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.day}</p>
                     <p className="mt-0.5 text-[11px] opacity-70">{card.dayNote}</p>
                   </div>
 
-                  <div className={`mt-4 border-t pt-3 border-current/15 ${isClickable ? 'cursor-pointer group' : ''}`}
+                  {!allTime && <div className={`mt-4 border-t pt-3 border-current/15 ${isClickable ? 'cursor-pointer group' : ''}`}
                     onClick={isClickable ? () => openDetail(card.key, 'month') : undefined}
                     title={isClickable ? 'Click to see details' : undefined}
                   >
-                    <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">This month</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">Selected month</p>
                     <p className={`text-lg sm:text-xl font-bold tabular-nums break-words ${valueTones[card.monthTone] || ''} ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.month}</p>
                     <p className="mt-0.5 text-[11px] opacity-70">{card.monthNote}</p>
-                  </div>
+                  </div>}
                 </>
               )}
 
