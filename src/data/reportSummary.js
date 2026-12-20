@@ -30,10 +30,10 @@ export function narrowToPeriod(database = {}, from = '', to = '') {
 }
 
 // Bill reports use the saved net amount: returns already deducted from a bill must
-// never be added back. Share the same cost calculation with the detail rows.
+// never be added back to payable sales. Profit excludes old-return settlement.
 export function reportBillFigures(sale, products = []) {
   const totals = calculateBusinessTotals({ sales: [sale], returns: [], expenses: [], products })
-  return { total: totals.billsTotal, cost: totals.billsCostExReturns, profit: totals.billsProfit }
+  return { total: totals.billsTotal, cost: totals.billsCostExReturns, profit: totals.billsProfit + Number(sale.returnTotal || 0) }
 }
 
 function moneyByMethod(payments, type) {
