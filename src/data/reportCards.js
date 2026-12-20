@@ -19,8 +19,8 @@ export function reportCards(database, today, monthStart) {
     {
       key: 'profit', label: 'Profit', tone: 'green',
       day: money(day.billsProfit), month: money(month.billsProfit),
-      dayNote: `Goods cost ${money(day.billCost)}`,
-      monthNote: `Goods cost ${money(month.billCost)}`,
+      dayNote: `Goods cost ${money(day.billsCost)}`,
+      monthNote: `Goods cost ${money(month.billsCost)}`,
       hint: 'Sales less what the goods cost. Shop expenses are not taken off here.',
     },
     {

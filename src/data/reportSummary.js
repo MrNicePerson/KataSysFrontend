@@ -81,6 +81,7 @@ export function periodFigures(database = {}, from = '', to = '') {
     netSales: totals.netSales,
     billsTotal: totals.billsTotal,
     billsProfit: totals.billsProfit,
+    billsCost: totals.billsCostExReturns,
     billCost: totals.billCost,
     grossProfit: totals.estimatedGrossProfit,
     costOfGoods: totals.costOfGoods,

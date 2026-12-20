@@ -723,7 +723,8 @@ export function calculateBusinessTotals(database) {
   const costOfGoods = billCost - separateSellableReturnCost
   const expenses = database.expenses.reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
   const billsTotal = database.sales.reduce((sum, sale) => sum + getNetBill(sale), 0)
-  const billsProfit = billsTotal - billCost
+  const billsCostExReturns = database.sales.reduce((sum, sale) => sum + (sale.items || []).filter((item) => !item.isReturn).reduce((subtotal, item) => subtotal + Number(item.quantity || 0) * (Number(item.unitCostAtSale || 0) || productCost(item.productId)), 0), 0)
+  const billsProfit = billsTotal - billsCostExReturns
   return {
     grossBilled,
     discounts,
@@ -732,6 +733,7 @@ export function calculateBusinessTotals(database) {
     netSales,
     billsTotal,
     billsProfit,
+    billsCostExReturns,
     costOfGoods,
     billCost,
     estimatedGrossProfit: netSales - costOfGoods,

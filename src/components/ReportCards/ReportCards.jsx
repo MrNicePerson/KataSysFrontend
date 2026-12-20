@@ -120,7 +120,7 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
               <tbody className="divide-y divide-[#edf0eb]">
                 {sales.map((sale) => {
                   const saleTotal = Number(sale.total || 0)
-                  const saleCost = (sale.items || []).reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unitCostAtSale || 0), 0)
+                  const saleCost = (sale.items || []).filter((item) => !item.isReturn).reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unitCostAtSale || 0), 0)
                   const profit = saleTotal - saleCost
                   return (
                     <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
@@ -137,7 +137,7 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
                 <tr className="font-bold text-[#173b32]">
                   <td className="px-4 py-3" colSpan={2}>Total</td>
                   <td className="px-4 py-3 text-right">{money(figures.billsTotal)}</td>
-                  <td className="px-4 py-3 text-right text-[#718078]">{money(figures.billCost)}</td>
+                  <td className="px-4 py-3 text-right text-[#718078]">{money(figures.billsCost)}</td>
                   <td className="px-4 py-3 text-right text-[#155b4b]">{money(figures.billsProfit)}</td>
                 </tr>
               </tfoot>
