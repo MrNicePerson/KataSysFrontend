@@ -51,11 +51,57 @@ function ModalShell({ title, subtitle, onClose, children }) {
   )
 }
 
-function SalesDetailModal({ sales, netSales, returnsTotal, title, onClose }) {
-  const billsTotal = sales.reduce((sum, sale) => sum + Number(sale.total || 0), 0)
+function SalesDetailModal({ sales, netSales, title, onClose }) {
   const totalDue = sales.reduce((sum, sale) => sum + Number(sale.due || 0), 0)
   return (
-    <ModalShell title={title} subtitle={`${sales.length} ${sales.length === 1 ? 'bill' : 'bills'} · Net sales ${money(netSales)}`} onClose={onClose}>
+    <ModalShell title={title} subtitle={`${sales.length} ${sales.length === 1 ? 'bill' : 'bills'} · Total ${money(netSales)}`} onClose={onClose}>
+      {sales.length === 0 ? (
+        <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-[#e2e6df]">
+          <table className="w-full text-left text-xs sm:text-sm text-[#12332d] min-w-[500px]">
+            <thead className="bg-[#f7faf5] border-b border-[#e2e6df] text-[#718078] uppercase text-[11px] font-bold tracking-wider">
+              <tr>
+                <th className="px-4 py-3">Bill #</th>
+                <th className="px-4 py-3">Customer</th>
+                <th className="px-4 py-3 text-right">Amount</th>
+                <th className="px-4 py-3">Payment</th>
+                <th className="px-4 py-3 text-right">Due</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#edf0eb]">
+              {sales.map((sale) => (
+                <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
+                  <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
+                  <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(sale.total)}</td>
+                  <td className="px-4 py-3 text-[#718078] text-xs">{paymentLabel(sale)}</td>
+                  <td className="px-4 py-3 text-right font-medium">
+                    {Number(sale.due || 0) > 0
+                      ? <span className="text-red-700">{money(sale.due)}</span>
+                      : <span className="text-[#c0c8c3]">—</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-[#f7faf5] border-t border-[#e2e6df]">
+              <tr className="font-bold text-[#173b32]">
+                <td className="px-4 py-3" colSpan={2}>Total</td>
+                <td className="px-4 py-3 text-right">{money(netSales)}</td>
+                <td className="px-4 py-3"></td>
+                <td className="px-4 py-3 text-right text-red-700">{money(totalDue)}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+    </ModalShell>
+  )
+}
+
+function ProfitDetailModal({ sales, figures, title, onClose }) {
+  return (
+    <ModalShell title={title} subtitle={`Profit ${money(figures.grossProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`} onClose={onClose}>
       {sales.length === 0 ? (
         <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
       ) : (
@@ -66,53 +112,40 @@ function SalesDetailModal({ sales, netSales, returnsTotal, title, onClose }) {
                 <tr>
                   <th className="px-4 py-3">Bill #</th>
                   <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3">Payment</th>
-                  <th className="px-4 py-3 text-right">Due</th>
+                  <th className="px-4 py-3 text-right">Sale</th>
+                  <th className="px-4 py-3 text-right">Cost</th>
+                  <th className="px-4 py-3 text-right">Profit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#edf0eb]">
-                {sales.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
-                    <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
-                    <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(sale.total)}</td>
-                    <td className="px-4 py-3 text-[#718078] text-xs">{paymentLabel(sale)}</td>
-                    <td className="px-4 py-3 text-right font-medium">
-                      {Number(sale.due || 0) > 0
-                        ? <span className="text-red-700">{money(sale.due)}</span>
-                        : <span className="text-[#c0c8c3]">—</span>}
-                    </td>
-                  </tr>
-                ))}
+                {sales.map((sale) => {
+                  const saleTotal = Number(sale.total || 0)
+                  const saleCost = (sale.items || []).reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unitCostAtSale || 0), 0)
+                  const profit = saleTotal - saleCost
+                  return (
+                    <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
+                      <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
+                      <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(saleTotal)}</td>
+                      <td className="px-4 py-3 text-right text-[#718078]">{money(saleCost)}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-[#155b4b]">{money(profit)}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
               <tfoot className="bg-[#f7faf5] border-t border-[#e2e6df]">
                 <tr className="font-bold text-[#173b32]">
-                  <td className="px-4 py-3" colSpan={2}>Bills total</td>
-                  <td className="px-4 py-3 text-right">{money(billsTotal)}</td>
-                  <td className="px-4 py-3"></td>
-                  <td className="px-4 py-3 text-right text-red-700">{money(totalDue)}</td>
-                </tr>
-                {returnsTotal > 0 && (
-                  <tr className="text-amber-700 text-xs">
-                    <td className="px-4 py-2" colSpan={2}>Less: customer returns</td>
-                    <td className="px-4 py-2 text-right">− {money(returnsTotal)}</td>
-                    <td className="px-4 py-2" colSpan={2}></td>
-                  </tr>
-                )}
-                <tr className="font-bold text-[#155b4b] border-t border-[#e2e6df]">
-                  <td className="px-4 py-3" colSpan={2}>Net sales</td>
-                  <td className="px-4 py-3 text-right">{money(netSales)}</td>
-                  <td className="px-4 py-3" colSpan={2}></td>
+                  <td className="px-4 py-3" colSpan={2}>Total</td>
+                  <td className="px-4 py-3 text-right">{money(figures.netSales)}</td>
+                  <td className="px-4 py-3 text-right text-[#718078]">{money(figures.costOfGoods)}</td>
+                  <td className="px-4 py-3 text-right text-[#155b4b]">{money(figures.grossProfit)}</td>
                 </tr>
               </tfoot>
             </table>
           </div>
-          {returnsTotal > 0 && (
-            <p className="mt-3 text-[11px] text-[#718078] leading-snug">
-              Net sales = bills total minus customer returns. This matches the Sales figure on the card.
-            </p>
-          )}
+          <p className="mt-3 text-[11px] text-[#718078] leading-snug">
+            Profit = sale amount minus goods cost. This is gross profit before shop expenses.
+          </p>
         </>
       )}
     </ModalShell>
@@ -127,11 +160,12 @@ function ExpensesDetailModal({ expenses, title, onClose }) {
         <p className="py-8 text-center text-[#718078] text-sm">No expenses in this period.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[#e2e6df]">
-          <table className="w-full text-left text-xs sm:text-sm text-[#12332d] min-w-[300px]">
+          <table className="w-full text-left text-xs sm:text-sm text-[#12332d] min-w-[400px]">
             <thead className="bg-[#fdf8ef] border-b border-[#f0d9b5] text-[#8a5a12] uppercase text-[11px] font-bold tracking-wider">
               <tr>
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Description</th>
+                <th className="px-4 py-3">Paid to</th>
                 <th className="px-4 py-3 text-right">Amount</th>
               </tr>
             </thead>
@@ -140,13 +174,14 @@ function ExpensesDetailModal({ expenses, title, onClose }) {
                 <tr key={entry.id} className="hover:bg-[#fefcf7] transition-colors">
                   <td className="px-4 py-3 font-bold text-[#8a5a12] whitespace-nowrap">{entry.category || 'Other'}</td>
                   <td className="px-4 py-3 font-medium text-[#12332d]">{entry.description || '—'}</td>
+                  <td className="px-4 py-3 text-[#718078]">{entry.paidTo || '—'}</td>
                   <td className="px-4 py-3 text-right font-semibold text-[#8a5a12]">{money(entry.amount)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot className="bg-[#fdf8ef] border-t border-[#f0d9b5]">
               <tr className="font-bold text-[#8a5a12]">
-                <td className="px-4 py-3" colSpan={2}>Total</td>
+                <td className="px-4 py-3" colSpan={3}>Total</td>
                 <td className="px-4 py-3 text-right">{money(totalAmount)}</td>
               </tr>
             </tfoot>
@@ -157,79 +192,31 @@ function ExpensesDetailModal({ expenses, title, onClose }) {
   )
 }
 
-function ProfitDetailModal({ figures, title, onClose }) {
-  return (
-    <ModalShell title={title} subtitle={`Gross profit ${money(figures.grossProfit)}`} onClose={onClose}>
-      <div className="space-y-3">
-        <div className="rounded-xl border border-[#e2e6df] overflow-hidden">
-          <table className="w-full text-xs sm:text-sm text-[#12332d]">
-            <tbody className="divide-y divide-[#edf0eb]">
-              <tr className="bg-[#f7faf5]">
-                <td className="px-4 py-3 font-bold text-[#173b32]">Net sales</td>
-                <td className="px-4 py-3 text-right font-bold text-[#173b32]">{money(figures.netSales)}</td>
-              </tr>
-              <tr>
-                <td className="px-4 py-3 text-[#718078]">Less: goods cost</td>
-                <td className="px-4 py-3 text-right text-amber-700">− {money(figures.costOfGoods)}</td>
-              </tr>
-              <tr className="bg-[#f7faf5]">
-                <td className="px-4 py-3 font-bold text-[#155b4b]">Gross profit</td>
-                <td className="px-4 py-3 text-right font-bold text-[#155b4b]">{money(figures.grossProfit)}</td>
-              </tr>
-              <tr>
-                <td className="px-4 py-3 text-[#718078]">Less: shop expenses</td>
-                <td className="px-4 py-3 text-right text-amber-700">− {money(figures.expenses)}</td>
-              </tr>
-              <tr className="bg-[#f7faf5]">
-                <td className="px-4 py-3 font-bold text-[#155b4b]">Net result</td>
-                <td className="px-4 py-3 text-right font-bold text-[#155b4b]">{money(figures.netResult)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[11px] text-[#718078] leading-snug">
-          Gross profit = net sales minus cost of goods sold. Net result = gross profit minus shop expenses.
-        </p>
-      </div>
-    </ModalShell>
-  )
-}
-
 export default function ReportCards({ database = {}, today = '', monthStart = '' }) {
   const [detailModal, setDetailModal] = useState(null)
   const cards = reportCards(database, today, monthStart)
 
-  const openSalesDetail = (period) => {
+  const openDetail = (cardKey, period) => {
     const from = period === 'day' ? today : monthStart
     const to = today
-    const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
-    const figures = periodFigures(database, from, to)
-    const title = period === 'day' ? "Today's Sales" : 'This Month\'s Sales'
-    setDetailModal({ type: 'sales', sales, netSales: figures.netSales, returnsTotal: figures.returns.total, title })
+    if (cardKey === 'sales') {
+      const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
+      const figures = periodFigures(database, from, to)
+      const title = period === 'day' ? "Today's Sales" : 'This Month\'s Sales'
+      setDetailModal({ type: 'sales', sales, netSales: figures.netSales, title })
+    } else if (cardKey === 'profit') {
+      const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
+      const figures = periodFigures(database, from, to)
+      const title = period === 'day' ? "Today's Profit" : 'This Month\'s Profit'
+      setDetailModal({ type: 'profit', sales, figures, title })
+    } else if (cardKey === 'expenses') {
+      const expenses = (database.expenses || []).filter((entry) => inPeriod(entry, from, to))
+      const title = period === 'day' ? "Today's Expenses" : 'This Month\'s Expenses'
+      setDetailModal({ type: 'expenses', expenses, title })
+    }
   }
 
-  const openExpensesDetail = (period) => {
-    const from = period === 'day' ? today : monthStart
-    const to = today
-    const expenses = (database.expenses || []).filter((entry) => inPeriod(entry, from, to))
-    const title = period === 'day' ? "Today's Expenses" : 'This Month\'s Expenses'
-    setDetailModal({ type: 'expenses', expenses, title })
-  }
-
-  const openProfitDetail = (period) => {
-    const from = period === 'day' ? today : monthStart
-    const to = today
-    const figures = periodFigures(database, from, to)
-    const title = period === 'day' ? "Today's Profit" : 'This Month\'s Profit'
-    setDetailModal({ type: 'profit', figures, title })
-  }
-
-  const clickable = (cardKey) => cardKey === 'sales' || cardKey === 'expenses' || cardKey === 'profit'
-  const handleClick = (cardKey, period) => {
-    if (cardKey === 'sales') openSalesDetail(period)
-    else if (cardKey === 'expenses') openExpensesDetail(period)
-    else if (cardKey === 'profit') openProfitDetail(period)
-  }
+  const clickable = (cardKey) => cardKey === 'sales' || cardKey === 'profit' || cardKey === 'expenses'
 
   return (
     <>
@@ -250,7 +237,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
                 <>
                   <div
                     className={isClickable ? 'mt-3 cursor-pointer group' : 'mt-3'}
-                    onClick={isClickable ? () => handleClick(card.key, 'day') : undefined}
+                    onClick={isClickable ? () => openDetail(card.key, 'day') : undefined}
                     title={isClickable ? 'Click to see details' : undefined}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">Today</p>
@@ -259,7 +246,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
                   </div>
 
                   <div className={`mt-4 border-t pt-3 border-current/15 ${isClickable ? 'cursor-pointer group' : ''}`}
-                    onClick={isClickable ? () => handleClick(card.key, 'month') : undefined}
+                    onClick={isClickable ? () => openDetail(card.key, 'month') : undefined}
                     title={isClickable ? 'Click to see details' : undefined}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">This month</p>
@@ -279,7 +266,15 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
         <SalesDetailModal
           sales={detailModal.sales}
           netSales={detailModal.netSales}
-          returnsTotal={detailModal.returnsTotal}
+          title={detailModal.title}
+          onClose={() => setDetailModal(null)}
+        />
+      )}
+
+      {detailModal?.type === 'profit' && (
+        <ProfitDetailModal
+          sales={detailModal.sales}
+          figures={detailModal.figures}
           title={detailModal.title}
           onClose={() => setDetailModal(null)}
         />
@@ -288,14 +283,6 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
       {detailModal?.type === 'expenses' && (
         <ExpensesDetailModal
           expenses={detailModal.expenses}
-          title={detailModal.title}
-          onClose={() => setDetailModal(null)}
-        />
-      )}
-
-      {detailModal?.type === 'profit' && (
-        <ProfitDetailModal
-          figures={detailModal.figures}
           title={detailModal.title}
           onClose={() => setDetailModal(null)}
         />
