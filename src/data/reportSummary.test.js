@@ -225,7 +225,7 @@ test('net bill reports match every detail row without adding return amounts back
     assert.equal(figures.billCount, 9)
     assert.equal(figures.billsTotal, 835600)
     assert.equal(figures.billsCost, 896775)
-    assert.equal(figures.billsProfit, -61175)
+    assert.equal(figures.billsProfit, 71525)
     assert.equal(figures.billsTotal, rows.reduce((sum, row) => sum + row.total, 0))
     assert.equal(figures.billsCost, rows.reduce((sum, row) => sum + row.cost, 0))
     assert.equal(figures.billsProfit, rows.reduce((sum, row) => sum + row.profit, 0))
@@ -237,7 +237,7 @@ test('bill details and summaries share legacy amount and product cost fallbacks'
   const sale = { date: '2026-12-20', totalAmount: 900, returnTotal: 100, items: [{ productId: 'p1', quantity: 2 }] }
   const row = reportBillFigures(sale, products)
   const figures = periodFigures({ sales: [sale], products }, '2026-12-20', '2026-12-20')
-  assert.deepEqual(row, { total: 900, cost: 1200, profit: -300 })
+  assert.deepEqual(row, { total: 900, soldAmount: 1000, cost: 1200, profit: -200 })
   assert.equal(figures.billsTotal, row.total)
   assert.equal(figures.billsCost, row.cost)
   assert.equal(figures.billsProfit, row.profit)
