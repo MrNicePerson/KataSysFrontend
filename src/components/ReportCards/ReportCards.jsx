@@ -102,6 +102,7 @@ function SalesDetailModal({ sales, billsTotal, title, onClose }) {
 }
 
 function ProfitDetailModal({ sales, figures, title, onClose }) {
+  const products = new Map((figures.products || []).map((product) => [product.id, product]))
   return (
     <ModalShell title={title} subtitle={<span className={`font-semibold ${figures.billsProfit < 0 ? 'text-red-700' : 'text-green-700'}`}>{`Profit ${money(figures.billsProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`}</span>} onClose={onClose}>
       {sales.length === 0 ? (
@@ -125,7 +126,7 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
                   return (
                     <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
                       <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
-                      <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
+                      <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}<div className="mt-1 space-y-1 text-[11px] font-normal text-[#718078]">{(sale.items || []).filter((item) => !item.isReturn).map((item, index) => { const quantity = Number(item.quantity || 0); const costRate = Number(item.unitCostAtSale || 0) || Number(products.get(item.productId)?.averageCost || 0); const saleRate = Number(item.lineTotal ?? (quantity * Number(item.unitPrice ?? item.price ?? 0))) / (quantity || 1); return <div key={item.lineId || index} className={saleRate < costRate ? 'text-red-700' : 'text-green-700'}>{item.name || item.productName || products.get(item.productId)?.name || 'Item'} × {quantity}: sale {money(saleRate)}/unit · cost {money(costRate)}/unit · {saleRate < costRate ? 'loss' : 'gain'} {money((saleRate - costRate) * quantity)}</div> })}</div></td>
                       <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(saleTotal)}</td>
                       <td className="px-4 py-3 text-right text-[#718078]">{money(saleCost)}</td>
                       <td className={`px-4 py-3 text-right font-semibold ${profit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(profit)}</td>
@@ -208,7 +209,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
     } else if (cardKey === 'profit') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
         .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
-      const figures = periodFigures(database, from, to)
+      const figures = { ...periodFigures(database, from, to), products: database.products || [] }
       const title = period === 'day' ? "Today's Profit" : 'This Month\'s Profit'
       setDetailModal({ type: 'profit', sales, figures, title })
     } else if (cardKey === 'expenses') {
