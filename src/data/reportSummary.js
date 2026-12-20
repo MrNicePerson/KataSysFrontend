@@ -33,7 +33,12 @@ export function narrowToPeriod(database = {}, from = '', to = '') {
 // never be added back to payable sales. Profit excludes old-return settlement.
 export function reportBillFigures(sale, products = []) {
   const totals = calculateBusinessTotals({ sales: [sale], returns: [], expenses: [], products })
-  return { total: totals.billsTotal, cost: totals.billsCostExReturns, profit: totals.billsProfit + Number(sale.returnTotal || 0) }
+  const newSale = sale.subtotal != null
+    ? Number(sale.subtotal) - Number(sale.discount || 0)
+    : (sale.items || []).some((item) => !item.isReturn && (item.lineTotal != null || item.unitPrice != null || item.price != null))
+      ? (sale.items || []).filter((item) => !item.isReturn).reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.quantity || 0) * Number(item.unitPrice ?? item.price ?? 0)), 0) - Number(sale.discount || 0)
+      : totals.billsTotal + Number(sale.returnTotal || 0)
+  return { total: totals.billsTotal, newSale, cost: totals.billsCostExReturns, profit: newSale - totals.billsCostExReturns }
 }
 
 function moneyByMethod(payments, type) {

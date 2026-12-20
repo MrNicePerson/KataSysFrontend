@@ -122,14 +122,14 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
               </thead>
               <tbody className="divide-y divide-[#edf0eb]">
                 {sales.map((sale) => {
-                  const { total: saleTotal, cost: saleCost, profit } = sale.reportFigures
+                  const { total: saleTotal, newSale, cost: saleCost, profit } = sale.reportFigures
                   const itemGross = (sale.items || []).filter((item) => !item.isReturn).reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.quantity || 0) * Number(item.unitPrice ?? item.price ?? 0)), 0)
                   const adjustment = itemGross - saleTotal
                   return (
                     <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
                       <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
                       <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}<div className="mt-1 space-y-1 text-[11px] font-normal text-[#718078]">{(sale.items || []).filter((item) => !item.isReturn).map((item, index) => { const quantity = Number(item.quantity || 0); const costRate = Number(item.unitCostAtSale || 0) || Number(products.get(item.productId)?.averageCost || 0); const saleRate = Number(item.lineTotal ?? (quantity * Number(item.unitPrice ?? item.price ?? 0))) / (quantity || 1); return <div key={item.lineId || index} className={saleRate < costRate ? 'text-red-700' : 'text-green-700'}>{item.name || item.productName || products.get(item.productId)?.name || 'Item'} × {quantity}: sale {money(saleRate)}/unit · cost {money(costRate)}/unit · {saleRate < costRate ? 'loss' : 'gain'} {money((saleRate - costRate) * quantity)}</div> })}<div>Discount: {money(sale.discount)} · Old return: {money(sale.returnTotal)} · Final bill: {money(saleTotal)}</div>{Math.abs(adjustment) > 0.01 && <div className={`pt-1 font-semibold ${adjustment > 0 ? 'text-red-700' : 'text-green-700'}`}>Items {money(itemGross)} → bill {money(saleTotal)} · {adjustment > 0 ? 'discount/return adjustment' : 'extra bill charge'} {money(Math.abs(adjustment))}. Return settlement is excluded from new-sale profit.</div>}</div></td>
-                      <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(saleTotal + Number(sale.returnTotal || 0))}</td>
+                      <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(newSale)}</td>
                       <td className="px-4 py-3 text-right text-[#718078]">{money(saleCost)}</td>
                       <td className={`px-4 py-3 text-right font-semibold ${profit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(profit)}</td>
                     </tr>

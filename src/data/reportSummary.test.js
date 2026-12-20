@@ -237,9 +237,16 @@ test('bill details and summaries share legacy amount and product cost fallbacks'
   const sale = { date: '2026-12-20', totalAmount: 900, returnTotal: 100, items: [{ productId: 'p1', quantity: 2 }] }
   const row = reportBillFigures(sale, products)
   const figures = periodFigures({ sales: [sale], products }, '2026-12-20', '2026-12-20')
-  assert.deepEqual(row, { total: 900, cost: 1200, profit: -200 })
+  assert.deepEqual(row, { total: 900, newSale: 1000, cost: 1200, profit: -200 })
   assert.equal(figures.billsTotal, row.total)
   assert.equal(figures.billsCost, row.cost)
   assert.equal(figures.billsProfit, row.profit)
   assert.equal(reportBillFigures({ subtotal: 2000, discount: 100, returnTotal: 300 }).total, 1600)
+})
+
+test('old return credit never becomes profit when saved total already includes the full sale', () => {
+  const sale = { date: '2026-12-20', subtotal: 56400, discount: 0, total: 56400, returnTotal: 31000, items: [{ quantity: 12, lineTotal: 56400, unitCostAtSale: 4000, productId: 'p' }] }
+  const bill = reportBillFigures(sale)
+  assert.equal(bill.newSale, 56400)
+  assert.equal(bill.profit, 8400)
 })
