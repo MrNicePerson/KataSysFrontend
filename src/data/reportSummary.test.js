@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { inPeriod, narrowToPeriod, periodFigures, standingBalances } from './reportSummary.js'
+import { inPeriod, narrowToPeriod, periodFigures, standingBalances, reportBillFigures } from './reportSummary.js'
 
 // One day's trading, written the way the app writes it. A bill's cash and bank each leave a
 // payment row of their own; a cheque leaves none and waits in the register instead.
@@ -203,4 +203,43 @@ test('what is owed is counted as it stands, with advances kept separate', () => 
   const empty = standingBalances({})
   assert.equal(empty.receivable, 0)
   assert.equal(empty.payable, 0)
+})
+
+
+test('net bill reports match every detail row without adding return amounts back', () => {
+  const amounts = [119900, 152000, 25400, 54000, 47500, 40500, 69500, 71000, 255800]
+  const costs = [138095, 137900, 48000, 67200, 44400, 39000, 64800, 64800, 292580]
+  const sales = amounts.map((total, index) => ({
+    id: 'bill-' + index, date: '2026-12-20', total,
+    subtotal: total + (index === 0 ? 132700 : 0),
+    returnTotal: index === 0 ? 132700 : 0,
+    items: [
+      { quantity: 1, unitCostAtSale: costs[index] },
+      ...(index === 0 ? [{ isReturn: true, quantity: 1, unitCostAtSale: 100000, returnCondition: 'sellable' }] : []),
+    ],
+  }))
+  const database = { sales, returns: [{ saleId: 'bill-0', date: '2026-12-20', amount: 132700, refundType: 'sale-adjustment' }] }
+  const rows = sales.map((sale) => reportBillFigures(sale))
+  for (const from of ['2026-12-20', '2026-12-01']) {
+    const figures = periodFigures(database, from, '2026-12-20')
+    assert.equal(figures.billCount, 9)
+    assert.equal(figures.billsTotal, 835600)
+    assert.equal(figures.billsCost, 896775)
+    assert.equal(figures.billsProfit, -61175)
+    assert.equal(figures.billsTotal, rows.reduce((sum, row) => sum + row.total, 0))
+    assert.equal(figures.billsCost, rows.reduce((sum, row) => sum + row.cost, 0))
+    assert.equal(figures.billsProfit, rows.reduce((sum, row) => sum + row.profit, 0))
+  }
+})
+
+test('bill details and summaries share legacy amount and product cost fallbacks', () => {
+  const products = [{ id: 'p1', averageCost: 600 }]
+  const sale = { date: '2026-12-20', totalAmount: 900, returnTotal: 100, items: [{ productId: 'p1', quantity: 2 }] }
+  const row = reportBillFigures(sale, products)
+  const figures = periodFigures({ sales: [sale], products }, '2026-12-20', '2026-12-20')
+  assert.deepEqual(row, { total: 900, cost: 1200, profit: -300 })
+  assert.equal(figures.billsTotal, row.total)
+  assert.equal(figures.billsCost, row.cost)
+  assert.equal(figures.billsProfit, row.profit)
+  assert.equal(reportBillFigures({ subtotal: 2000, discount: 100, returnTotal: 300 }).total, 1600)
 })

@@ -132,3 +132,16 @@ test('a supplier paid ahead of the goods is called out rather than hidden', () =
   assert.equal(payable.value, 'Rs. 850,000', 'the advance does not quietly reduce what is owed')
   assert.match(payable.note, /Rs\. 25,000 paid in advance/)
 })
+
+
+test('daily and monthly cards keep net bill amounts and negative profit after returns', () => {
+  const database = { sales: [{
+    date: '2026-12-20', total: 835600, subtotal: 968300, returnTotal: 132700,
+    items: [{ quantity: 1, unitCostAtSale: 896775 }],
+  }] }
+  const cards = reportCards(database, '2026-12-20', '2026-12-01')
+  for (const period of ['day', 'month']) {
+    assert.equal(cards.find((card) => card.key === 'sales')[period], 'Rs. 835,600')
+    assert.equal(cards.find((card) => card.key === 'profit')[period], 'Rs. -61,175')
+  }
+})

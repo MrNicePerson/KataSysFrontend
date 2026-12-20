@@ -29,6 +29,13 @@ export function narrowToPeriod(database = {}, from = '', to = '') {
   return narrowed
 }
 
+// Bill reports use the saved net amount: returns already deducted from a bill must
+// never be added back. Share the same cost calculation with the detail rows.
+export function reportBillFigures(sale, products = []) {
+  const totals = calculateBusinessTotals({ sales: [sale], returns: [], expenses: [], products })
+  return { total: totals.billsTotal, cost: totals.billsCostExReturns, profit: totals.billsProfit }
+}
+
 function moneyByMethod(payments, type) {
   const rows = payments.filter((entry) => entry.type === type)
   const cash = rows.filter((entry) => entry.method === 'cash').reduce((sum, entry) => sum + amount(entry.amount), 0)
@@ -62,6 +69,7 @@ export function standingBalances(database = {}) {
 export function periodFigures(database = {}, from = '', to = '') {
   const period = narrowToPeriod(database, from, to)
   const sales = period.sales || []
+  const billFigures = sales.map((sale) => reportBillFigures(sale, database.products || []))
   const payments = period.payments || []
   const cheques = period.cheques || []
   const purchases = period.purchases || []
@@ -79,9 +87,9 @@ export function periodFigures(database = {}, from = '', to = '') {
   return {
     billCount: sales.length,
     netSales: totals.netSales,
-    billsTotal: totals.billsTotal,
-    billsProfit: totals.billsProfit,
-    billsCost: totals.billsCostExReturns,
+    billsTotal: billFigures.reduce((sum, bill) => sum + bill.total, 0),
+    billsProfit: billFigures.reduce((sum, bill) => sum + bill.profit, 0),
+    billsCost: billFigures.reduce((sum, bill) => sum + bill.cost, 0),
     billCost: totals.billCost,
     grossProfit: totals.estimatedGrossProfit,
     costOfGoods: totals.costOfGoods,

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { reportCards } from '../../data/reportCards.js'
-import { inPeriod, periodFigures } from '../../data/reportSummary.js'
+import { inPeriod, periodFigures, reportBillFigures } from '../../data/reportSummary.js'
 
 const tones = {
   green: 'border-[#d2e4ce] bg-[#f7faf5] text-[#155b4b]',
   amber: 'border-[#f0d9b5] bg-[#fdf8ef] text-[#8a5a12]',
   blue: 'border-[#d6dff1] bg-[#f6f8fd] text-[#2f4b86]',
 }
+
+const valueTones = { green: 'text-green-700', red: 'text-red-700' }
 
 const money = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
 
@@ -74,7 +76,7 @@ function SalesDetailModal({ sales, billsTotal, title, onClose }) {
                 <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
                   <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
                   <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
-                  <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(sale.total)}</td>
+                  <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(sale.reportFigures.total)}</td>
                   <td className="px-4 py-3 text-[#718078] text-xs">{paymentLabel(sale)}</td>
                   <td className="px-4 py-3 text-right font-medium">
                     {Number(sale.due || 0) > 0
@@ -101,7 +103,7 @@ function SalesDetailModal({ sales, billsTotal, title, onClose }) {
 
 function ProfitDetailModal({ sales, figures, title, onClose }) {
   return (
-    <ModalShell title={title} subtitle={`Profit ${money(figures.billsProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`} onClose={onClose}>
+    <ModalShell title={title} subtitle={<span className={`font-semibold ${figures.billsProfit < 0 ? 'text-red-700' : 'text-green-700'}`}>{`Profit ${money(figures.billsProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`}</span>} onClose={onClose}>
       {sales.length === 0 ? (
         <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
       ) : (
@@ -119,16 +121,14 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
               </thead>
               <tbody className="divide-y divide-[#edf0eb]">
                 {sales.map((sale) => {
-                  const saleTotal = Number(sale.total || 0)
-                  const saleCost = (sale.items || []).filter((item) => !item.isReturn).reduce((sum, item) => sum + Number(item.quantity || 0) * Number(item.unitCostAtSale || 0), 0)
-                  const profit = saleTotal - saleCost
+                  const { total: saleTotal, cost: saleCost, profit } = sale.reportFigures
                   return (
                     <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
                       <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
                       <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
                       <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(saleTotal)}</td>
                       <td className="px-4 py-3 text-right text-[#718078]">{money(saleCost)}</td>
-                      <td className="px-4 py-3 text-right font-semibold text-[#155b4b]">{money(profit)}</td>
+                      <td className={`px-4 py-3 text-right font-semibold ${profit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(profit)}</td>
                     </tr>
                   )
                 })}
@@ -138,7 +138,7 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
                   <td className="px-4 py-3" colSpan={2}>Total</td>
                   <td className="px-4 py-3 text-right">{money(figures.billsTotal)}</td>
                   <td className="px-4 py-3 text-right text-[#718078]">{money(figures.billsCost)}</td>
-                  <td className="px-4 py-3 text-right text-[#155b4b]">{money(figures.billsProfit)}</td>
+                  <td className={`px-4 py-3 text-right ${figures.billsProfit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(figures.billsProfit)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -201,11 +201,13 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
     const to = today
     if (cardKey === 'sales') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
+        .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
       const figures = periodFigures(database, from, to)
       const title = period === 'day' ? "Today's Sales" : 'This Month\'s Sales'
       setDetailModal({ type: 'sales', sales, billsTotal: figures.billsTotal, title })
     } else if (cardKey === 'profit') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
+        .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
       const figures = periodFigures(database, from, to)
       const title = period === 'day' ? "Today's Profit" : 'This Month\'s Profit'
       setDetailModal({ type: 'profit', sales, figures, title })
@@ -241,7 +243,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
                     title={isClickable ? 'Click to see details' : undefined}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">Today</p>
-                    <p className={`text-2xl sm:text-3xl font-bold tabular-nums break-words ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.day}</p>
+                    <p className={`text-2xl sm:text-3xl font-bold tabular-nums break-words ${valueTones[card.dayTone] || ''} ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.day}</p>
                     <p className="mt-0.5 text-[11px] opacity-70">{card.dayNote}</p>
                   </div>
 
@@ -250,7 +252,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
                     title={isClickable ? 'Click to see details' : undefined}
                   >
                     <p className="text-[11px] font-bold uppercase tracking-wider opacity-60">This month</p>
-                    <p className={`text-lg sm:text-xl font-bold tabular-nums break-words ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.month}</p>
+                    <p className={`text-lg sm:text-xl font-bold tabular-nums break-words ${valueTones[card.monthTone] || ''} ${isClickable ? 'group-hover:underline underline-offset-4 decoration-current/30' : ''}`}>{card.month}</p>
                     <p className="mt-0.5 text-[11px] opacity-70">{card.monthNote}</p>
                   </div>
                 </>
