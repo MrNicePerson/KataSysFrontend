@@ -122,11 +122,11 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
               </thead>
               <tbody className="divide-y divide-[#edf0eb]">
                 {sales.map((sale) => {
-                  const { soldAmount, cost: saleCost, profit } = sale.reportFigures
+                  const { soldAmount, cost: saleCost, returnedMargin, profit } = sale.reportFigures
                   return (
                     <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
                       <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
-                      <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}<div className="mt-1 space-y-1 text-[11px] font-normal text-[#718078]">{(sale.items || []).filter((item) => !item.isReturn).map((item, index) => { const quantity = Number(item.quantity || 0); const costRate = Number(item.unitCostAtSale || 0) || Number(products.get(item.productId)?.averageCost || 0); const saleRate = Number(item.lineTotal ?? (quantity * Number(item.unitPrice ?? item.price ?? 0))) / (quantity || 1); return <div key={item.lineId || index} className={saleRate < costRate ? 'text-red-700' : 'text-green-700'}>{item.name || item.productName || products.get(item.productId)?.name || 'Item'} × {quantity}: sale {money(saleRate)}/unit · cost {money(costRate)}/unit · {saleRate < costRate ? 'loss' : 'gain'} {money((saleRate - costRate) * quantity)}</div> })}{Number(sale.discount || 0) > 0 && <div className="text-[#718078]">Discount on sold items: {money(sale.discount)}</div>}<div className={`mt-2 rounded-md p-2 ${profit < 0 ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>Sold items {money(soldAmount)} - goods cost {money(saleCost)} = {money(profit)} {profit < 0 ? 'loss' : 'profit'}.</div></div></td>
+                      <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}<div className="mt-1 space-y-1 text-[11px] font-normal text-[#718078]">{(sale.items || []).filter((item) => !item.isReturn).map((item, index) => { const quantity = Number(item.quantity || 0); const costRate = Number(item.unitCostAtSale || 0) || Number(products.get(item.productId)?.averageCost || 0); const saleRate = Number(item.lineTotal ?? (quantity * Number(item.unitPrice ?? item.price ?? 0))) / (quantity || 1); return <div key={item.lineId || index} className={saleRate < costRate ? 'text-red-700' : 'text-green-700'}>{item.name || item.productName || products.get(item.productId)?.name || 'Item'} × {quantity}: sale {money(saleRate)}/unit · cost {money(costRate)}/unit · {saleRate < costRate ? 'loss' : 'gain'} {money((saleRate - costRate) * quantity)}</div> })}{Number(sale.discount || 0) > 0 && <div className="text-[#718078]">Discount on sold items: {money(sale.discount)}</div>}<div className={`mt-2 rounded-md p-2 ${profit < 0 ? 'bg-red-50 text-red-800' : 'bg-green-50 text-green-800'}`}>Sold items {money(soldAmount)} - goods cost {money(saleCost)}{returnedMargin ? ` - returned item margin ${money(returnedMargin)}` : ''} = {money(profit)} {profit < 0 ? 'loss' : 'profit'}.</div></div></td>
                       <td className="px-4 py-3 text-right font-semibold text-[#173b32]">{money(soldAmount)}</td>
                       <td className="px-4 py-3 text-right text-[#718078]">{money(saleCost)}</td>
                       <td className={`px-4 py-3 text-right font-semibold ${profit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(profit)}</td>
@@ -145,7 +145,7 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
             </table>
           </div>
           <p className="mt-3 text-[11px] text-[#718078] leading-snug">
-            Profit = sold items after discount minus goods cost. Credit adjustments are excluded.
+            Profit = sold items after discount minus goods cost. Returned item margin is adjusted on its original sale.
           </p>
         </>
       )}
@@ -202,7 +202,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
     const to = allTime ? '' : today
     if (cardKey === 'sales') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
-        .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
+        .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || [], database.returns || []) }))
       const figures = periodFigures(database, from, to)
       const title = allTime ? 'All Sales' : period === 'day' ? "Selected Day's Sales" : 'Selected Month\'s Sales'
       setDetailModal({ type: 'sales', sales, billsTotal: figures.billsTotal, title })

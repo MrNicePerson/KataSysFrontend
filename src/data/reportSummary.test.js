@@ -218,8 +218,8 @@ test('net bill reports match every detail row without adding return amounts back
       ...(index === 0 ? [{ isReturn: true, quantity: 1, unitCostAtSale: 100000, returnCondition: 'sellable' }] : []),
     ],
   }))
-  const database = { sales, returns: [{ saleId: 'bill-0', date: '2026-12-20', amount: 132700, refundType: 'sale-adjustment' }] }
-  const rows = sales.map((sale) => reportBillFigures(sale))
+  const database = { sales, returns: [] }
+  const rows = sales.map((sale) => reportBillFigures(sale, [], database.returns))
   for (const from of ['2026-12-20', '2026-12-01']) {
     const figures = periodFigures(database, from, '2026-12-20')
     assert.equal(figures.billCount, 9)
@@ -237,7 +237,7 @@ test('bill details and summaries share legacy amount and product cost fallbacks'
   const sale = { date: '2026-12-20', totalAmount: 900, returnTotal: 100, items: [{ productId: 'p1', quantity: 2 }] }
   const row = reportBillFigures(sale, products)
   const figures = periodFigures({ sales: [sale], products }, '2026-12-20', '2026-12-20')
-  assert.deepEqual(row, { total: 900, soldAmount: 1000, cost: 1200, profit: -200 })
+  assert.deepEqual(row, { total: 900, soldAmount: 900, cost: 1200, returnedMargin: 0, profit: -300 })
   assert.equal(figures.billsTotal, row.total)
   assert.equal(figures.billsCost, row.cost)
   assert.equal(figures.billsProfit, row.profit)
@@ -249,4 +249,13 @@ test('old return credit never becomes profit when saved total already includes t
   const bill = reportBillFigures(sale)
   assert.equal(bill.total, 56400)
   assert.equal(bill.profit, 8400)
+})
+
+test('return margin belongs to the original sale day, not the day it is credited', () => {
+  const original = { id: 'old', date: '2026-12-10', subtotal: 1000, total: 1000, items: [{ lineId: 'line-1', productId: 'p', quantity: 1, lineTotal: 1000, unitCostAtSale: 700 }] }
+  const replacement = { id: 'new', date: '2026-12-20', subtotal: 1500, total: 500, returnTotal: 1000, items: [{ productId: 'q', quantity: 1, lineTotal: 1500, unitCostAtSale: 1000 }] }
+  const database = { sales: [original, replacement], returns: [{ saleId: 'old', lineId: 'line-1', productId: 'p', quantity: 1, amount: 1000, date: '2026-12-10', refundType: 'sale-adjustment' }] }
+  assert.equal(periodFigures(database, '2026-12-10', '2026-12-10').billsProfit, 0)
+  assert.equal(periodFigures(database, '2026-12-20', '2026-12-20').billsProfit, 500)
+  assert.equal(periodFigures(database, '2026-12-20', '2026-12-20').billsTotal, 500)
 })

@@ -31,13 +31,19 @@ export function narrowToPeriod(database = {}, from = '', to = '') {
 
 // Bill reports use the saved net amount: returns already deducted from a bill must
 // never be added back to payable sales. Profit excludes old-return settlement.
-export function reportBillFigures(sale, products = []) {
+export function reportBillFigures(sale, products = [], returns = []) {
   const totals = calculateBusinessTotals({ sales: [sale], returns: [], expenses: [], products })
   const soldAmount = sale.subtotal != null ? Number(sale.subtotal) - Number(sale.discount || 0)
     : (sale.items || []).some((item) => !item.isReturn && (item.lineTotal != null || item.unitPrice != null || item.price != null))
       ? (sale.items || []).filter((item) => !item.isReturn).reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.quantity || 0) * Number(item.unitPrice ?? item.price ?? 0)), 0) - Number(sale.discount || 0)
-      : totals.billsTotal + Number(sale.returnTotal || 0)
-  return { total: totals.billsTotal, soldAmount, cost: totals.billsCostExReturns, profit: soldAmount - totals.billsCostExReturns }
+      : totals.billsTotal
+  const productCost = new Map(products.map((product) => [product.id, Number(product.averageCost || 0)]))
+  const returnedMargin = returns.filter((entry) => entry.saleId === sale.id).reduce((sum, entry) => {
+    const originalItem = (sale.items || []).find((item) => entry.lineId ? item.lineId === entry.lineId : item.productId === entry.productId && !item.isReturn)
+    const unitCost = Number(entry.unitCostAtSale || originalItem?.unitCostAtSale || productCost.get(entry.productId) || 0)
+    return sum + Number(entry.amount || 0) - Number(entry.quantity || 0) * unitCost
+  }, 0)
+  return { total: totals.billsTotal, soldAmount, cost: totals.billsCostExReturns, returnedMargin, profit: soldAmount - totals.billsCostExReturns - returnedMargin }
 }
 
 function moneyByMethod(payments, type) {
@@ -73,7 +79,7 @@ export function standingBalances(database = {}) {
 export function periodFigures(database = {}, from = '', to = '') {
   const period = narrowToPeriod(database, from, to)
   const sales = period.sales || []
-  const billFigures = sales.map((sale) => reportBillFigures(sale, database.products || []))
+  const billFigures = sales.map((sale) => reportBillFigures(sale, database.products || [], database.returns || []))
   const payments = period.payments || []
   const cheques = period.cheques || []
   const purchases = period.purchases || []
