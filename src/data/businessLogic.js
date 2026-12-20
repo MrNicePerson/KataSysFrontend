@@ -722,13 +722,18 @@ export function calculateBusinessTotals(database) {
   const separateSellableReturnCost = returnsProcessedSeparately.filter((entry) => entry.condition === 'sellable' || entry.condition === 'Sellable stock').reduce((sum, entry) => sum + Number(entry.quantity || 0) * (Number(entry.unitCostAtSale || 0) || productCost(entry.productId)), 0)
   const costOfGoods = billCost - separateSellableReturnCost
   const expenses = database.expenses.reduce((sum, entry) => sum + Number(entry.amount || 0), 0)
+  const billsTotal = database.sales.reduce((sum, sale) => sum + getNetBill(sale), 0)
+  const billsProfit = billsTotal - billCost
   return {
     grossBilled,
     discounts,
     billReturnAdjustments,
     separateReturnAmount,
     netSales,
+    billsTotal,
+    billsProfit,
     costOfGoods,
+    billCost,
     estimatedGrossProfit: netSales - costOfGoods,
     expenses,
     estimatedNetResult: netSales - costOfGoods - expenses,

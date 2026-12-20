@@ -12,15 +12,15 @@ export function reportCards(database, today, monthStart) {
   return [
     {
       key: 'sales', label: 'Sales', tone: 'green',
-      day: money(day.netSales), month: money(month.netSales),
+      day: money(day.billsTotal), month: money(month.billsTotal),
       dayNote: `${day.billCount} ${day.billCount === 1 ? 'bill' : 'bills'}`,
       monthNote: `${month.billCount} ${month.billCount === 1 ? 'bill' : 'bills'}`,
     },
     {
       key: 'profit', label: 'Profit', tone: 'green',
-      day: money(day.grossProfit), month: money(month.grossProfit),
-      dayNote: `Goods cost ${money(day.costOfGoods)}`,
-      monthNote: `Goods cost ${money(month.costOfGoods)}`,
+      day: money(day.billsProfit), month: money(month.billsProfit),
+      dayNote: `Goods cost ${money(day.billCost)}`,
+      monthNote: `Goods cost ${money(month.billCost)}`,
       hint: 'Sales less what the goods cost. Shop expenses are not taken off here.',
     },
     {

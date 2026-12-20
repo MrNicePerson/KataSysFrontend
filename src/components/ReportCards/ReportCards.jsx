@@ -51,10 +51,10 @@ function ModalShell({ title, subtitle, onClose, children }) {
   )
 }
 
-function SalesDetailModal({ sales, netSales, title, onClose }) {
+function SalesDetailModal({ sales, billsTotal, title, onClose }) {
   const totalDue = sales.reduce((sum, sale) => sum + Number(sale.due || 0), 0)
   return (
-    <ModalShell title={title} subtitle={`${sales.length} ${sales.length === 1 ? 'bill' : 'bills'} · Total ${money(netSales)}`} onClose={onClose}>
+    <ModalShell title={title} subtitle={`${sales.length} ${sales.length === 1 ? 'bill' : 'bills'} · Total ${money(billsTotal)}`} onClose={onClose}>
       {sales.length === 0 ? (
         <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
       ) : (
@@ -87,7 +87,7 @@ function SalesDetailModal({ sales, netSales, title, onClose }) {
             <tfoot className="bg-[#f7faf5] border-t border-[#e2e6df]">
               <tr className="font-bold text-[#173b32]">
                 <td className="px-4 py-3" colSpan={2}>Total</td>
-                <td className="px-4 py-3 text-right">{money(netSales)}</td>
+                <td className="px-4 py-3 text-right">{money(billsTotal)}</td>
                 <td className="px-4 py-3"></td>
                 <td className="px-4 py-3 text-right text-red-700">{money(totalDue)}</td>
               </tr>
@@ -101,7 +101,7 @@ function SalesDetailModal({ sales, netSales, title, onClose }) {
 
 function ProfitDetailModal({ sales, figures, title, onClose }) {
   return (
-    <ModalShell title={title} subtitle={`Profit ${money(figures.grossProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`} onClose={onClose}>
+    <ModalShell title={title} subtitle={`Profit ${money(figures.billsProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`} onClose={onClose}>
       {sales.length === 0 ? (
         <p className="py-8 text-center text-[#718078] text-sm">No sales in this period.</p>
       ) : (
@@ -136,9 +136,9 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
               <tfoot className="bg-[#f7faf5] border-t border-[#e2e6df]">
                 <tr className="font-bold text-[#173b32]">
                   <td className="px-4 py-3" colSpan={2}>Total</td>
-                  <td className="px-4 py-3 text-right">{money(figures.netSales)}</td>
-                  <td className="px-4 py-3 text-right text-[#718078]">{money(figures.costOfGoods)}</td>
-                  <td className="px-4 py-3 text-right text-[#155b4b]">{money(figures.grossProfit)}</td>
+                  <td className="px-4 py-3 text-right">{money(figures.billsTotal)}</td>
+                  <td className="px-4 py-3 text-right text-[#718078]">{money(figures.billCost)}</td>
+                  <td className="px-4 py-3 text-right text-[#155b4b]">{money(figures.billsProfit)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -203,7 +203,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
       const figures = periodFigures(database, from, to)
       const title = period === 'day' ? "Today's Sales" : 'This Month\'s Sales'
-      setDetailModal({ type: 'sales', sales, netSales: figures.netSales, title })
+      setDetailModal({ type: 'sales', sales, billsTotal: figures.billsTotal, title })
     } else if (cardKey === 'profit') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
       const figures = periodFigures(database, from, to)
@@ -265,7 +265,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
       {detailModal?.type === 'sales' && (
         <SalesDetailModal
           sales={detailModal.sales}
-          netSales={detailModal.netSales}
+          billsTotal={detailModal.billsTotal}
           title={detailModal.title}
           onClose={() => setDetailModal(null)}
         />
