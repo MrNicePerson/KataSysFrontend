@@ -142,6 +142,6 @@ test('daily and monthly cards keep net bill amounts and negative profit after re
   const cards = reportCards(database, '2026-12-20', '2026-12-01')
   for (const period of ['day', 'month']) {
     assert.equal(cards.find((card) => card.key === 'sales')[period], 'Rs. 835,600')
-    assert.equal(cards.find((card) => card.key === 'profit')[period], 'Rs. 71,525')
+    assert.equal(cards.find((card) => card.key === 'profit')[period], 'Rs. -61,175')
   }
 })
