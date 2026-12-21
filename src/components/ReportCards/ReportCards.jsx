@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { reportCards } from '../../data/reportCards.js'
 import { inPeriod, periodFigures, reportBillFigures } from '../../data/reportSummary.js'
 
@@ -102,6 +102,8 @@ function SalesDetailModal({ sales, billsTotal, title, onClose }) {
 }
 
 function ProfitDetailModal({ sales, figures, title, onClose }) {
+  const [viewBillId, setViewBillId] = useState(null)
+  const productsById = new Map((figures.products || []).map((product) => [product.id, product]))
   return (
     <ModalShell title={title} subtitle={<span className={`font-semibold ${figures.billsProfit < 0 ? 'text-red-700' : 'text-green-700'}`}>{`Profit ${money(figures.billsProfit)} on ${sales.length} ${sales.length === 1 ? 'bill' : 'bills'}`}</span>} onClose={onClose}>
       {sales.length === 0 ? (
@@ -115,17 +117,42 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
                   <th className="px-4 py-3">Bill #</th>
                   <th className="px-4 py-3">Customer</th>
                   <th className="px-4 py-3 text-right">Profit</th>
+                  <th className="px-4 py-3 text-right">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#edf0eb]">
                 {sales.map((sale) => {
-                  const { profit } = sale.reportFigures
+                  const { soldAmount, cost, returnedMargin, profit } = sale.reportFigures
+                  const soldItems = (sale.items || []).filter((item) => !item.isReturn)
+                  const gross = soldItems.reduce((sum, item) => sum + Number(item.lineTotal ?? Number(item.quantity || 0) * Number(item.unitPrice ?? item.price ?? 0)), 0)
+                  const returns = (figures.returns || []).filter((entry) => entry.saleId === sale.id)
                   return (
-                    <tr key={sale.id} className="hover:bg-[#f8faf7] transition-colors">
+                    <Fragment key={sale.id}>
+                    <tr className="hover:bg-[#f8faf7] transition-colors">
                       <td className="px-4 py-3 font-bold text-[#173b32] whitespace-nowrap">{sale.number || '—'}</td>
                       <td className="px-4 py-3 font-medium">{sale.customer || 'Walk-in'}</td>
                       <td className={`px-4 py-3 text-right font-semibold ${profit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(profit)}</td>
+                      <td className="px-4 py-3 text-right"><button type="button" aria-expanded={viewBillId === sale.id} onClick={() => setViewBillId(viewBillId === sale.id ? null : sale.id)} className="rounded-lg border border-[#cbd7ce] px-3 py-1 font-semibold text-[#155b4b]">{viewBillId === sale.id ? 'Hide' : 'View'}</button></td>
                     </tr>
+                    {viewBillId === sale.id && <tr><td colSpan={4} className="bg-[#f7faf5] px-4 py-4 text-xs text-[#173b32]">
+                      <div className="space-y-1">
+                        {soldItems.map((item, index) => {
+                          const quantity = Number(item.quantity || 0)
+                          const lineSale = Number(item.lineTotal ?? quantity * Number(item.unitPrice ?? item.price ?? 0))
+                          const unitCost = Number(item.unitCostAtSale || 0) || Number(productsById.get(item.productId)?.averageCost || 0)
+                          const lineCost = quantity * unitCost
+                          return <p key={item.lineId || index}>{item.name || productsById.get(item.productId)?.name || 'Item'}: {quantity} × sale {money(quantity ? lineSale / quantity : 0)} = {money(lineSale)}; cost {quantity} × {money(unitCost)} = {money(lineCost)}; difference {money(lineSale - lineCost)}</p>
+                        })}
+                        <p>Sold items {money(gross)} − discount {money(sale.discount)} = {money(soldAmount)}</p>
+                        <p>{money(soldAmount)} − goods cost {money(cost)}{returnedMargin ? ` − original bill return margin ${money(returnedMargin)}` : ''} = <strong>{money(profit)} profit</strong></p>
+                        {returns.map((entry) => {
+                          const originalItem = soldItems.find((item) => entry.lineId ? item.lineId === entry.lineId : item.productId === entry.productId)
+                          const unitCost = Number(entry.unitCostAtSale || originalItem?.unitCostAtSale || productsById.get(entry.productId)?.averageCost || 0)
+                          return <p key={entry.id || `${entry.lineId}-${entry.amount}`}>Returned {entry.itemName || originalItem?.name || 'item'}: refund {money(entry.amount)} − returned cost {money(Number(entry.quantity || 0) * unitCost)} = {money(Number(entry.amount || 0) - Number(entry.quantity || 0) * unitCost)} margin adjusted on this original bill.</p>
+                        })}
+                      </div>
+                    </td></tr>}
+                    </Fragment>
                   )
                 })}
               </tbody>
@@ -133,6 +160,7 @@ function ProfitDetailModal({ sales, figures, title, onClose }) {
                 <tr className="font-bold text-[#173b32]">
                   <td className="px-4 py-3" colSpan={2}>Total profit</td>
                   <td className={`px-4 py-3 text-right ${figures.billsProfit < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(figures.billsProfit)}</td>
+                  <td></td>
                 </tr>
               </tfoot>
             </table>
@@ -202,7 +230,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
     } else if (cardKey === 'profit') {
       const sales = (database.sales || []).filter((sale) => inPeriod(sale, from, to))
         .map((sale) => ({ ...sale, reportFigures: reportBillFigures(sale, database.products || []) }))
-      const figures = { ...periodFigures(database, from, to), products: database.products || [] }
+      const figures = { ...periodFigures(database, from, to), products: database.products || [], returns: database.returns || [] }
       const title = allTime ? 'All Profit' : period === 'day' ? "Selected Day's Profit" : 'Selected Month\'s Profit'
       setDetailModal({ type: 'profit', sales, figures, title })
     } else if (cardKey === 'expenses') {
