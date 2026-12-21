@@ -36,6 +36,10 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [] }) {
   const query = name.trim().toLowerCase()
   const suggestions = productRecords.filter((product) => product.active !== false && (!query || matchesProductSearch(product, query)))
   const highlightedIndex = activeSuggestion >= 0 && activeSuggestion < suggestions.length ? activeSuggestion : -1
+  const pricedProduct = selectedProduct || productRecords.find((product) => exactProductMatch(product, name))
+  const costPerItem = Number(pricedProduct?.averageCost || 0)
+  const salePerItem = Number(price || 0) * (pricedProduct && isTan(pricedProduct) ? Number(pricedProduct.metersPerTan || 0) : 1)
+  const priceStatus = !costPerItem || !salePerItem ? null : salePerItem < costPerItem - 0.005 ? 'loss' : salePerItem > costPerItem + 0.005 ? 'profit' : 'even'
 
   useEffect(() => {
     if (highlightedIndex < 0) return
@@ -280,8 +284,9 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [] }) {
               onKeyDown={handleArticlePageKey}
               min="0"
               required
-              className="w-full h-11 sm:h-12 px-3.5 sm:px-4 rounded-xl border border-[#dfe4dc] bg-white text-[#173b32] text-sm sm:text-base focus:outline-none focus:border-[#155b4b] focus:ring-3 focus:ring-[#155b4b]/15 transition-all"
+              className={`w-full h-11 sm:h-12 px-3.5 sm:px-4 rounded-xl border text-sm sm:text-base font-semibold focus:outline-none focus:ring-3 transition-all ${priceStatus === 'loss' ? 'border-red-500 bg-red-50 text-red-800 focus:border-red-600 focus:ring-red-500/15' : priceStatus === 'profit' ? 'border-green-600 bg-green-50 text-green-800 focus:border-green-700 focus:ring-green-600/15' : 'border-[#dfe4dc] bg-white text-[#173b32] focus:border-[#155b4b] focus:ring-[#155b4b]/15'}`}
             />
+            {priceStatus && <span className={`text-xs font-semibold ${priceStatus === 'loss' ? 'text-red-700' : priceStatus === 'profit' ? 'text-green-700' : 'text-[#718078]'}`}>{priceStatus === 'loss' ? 'Loss: price is below cost' : priceStatus === 'profit' ? 'Profit: price is above cost' : 'At cost'}</span>}
           </label>
 
           <button
