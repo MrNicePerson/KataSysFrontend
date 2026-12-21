@@ -11,6 +11,7 @@ import Footer from './src/components/Footer/Footer.jsx'
 import Sidebar from './src/components/Sidebar/Sidebar.jsx'
 import SignIn from './src/components/SignIn/SignIn.jsx'
 import { createEmptyDatabase } from './src/data/businessLogic.js'
+import { receiptBill } from './src/data/receiptBill.js'
 import { getSaleDayStatus } from './src/data/saleDayStatus.js'
 import SaleAccessGate from './src/components/SaleAccessGate/SaleAccessGate.jsx'
 import { useDocumentLanguage } from './src/i18n/urdu.js'
@@ -386,12 +387,9 @@ export default function App() {
   const showInvoice = async (sale, returnPage = 'bills') => {
     try {
       const invoice = await apiRequest(`sales/${sale.id}/invoice`, { token, cache: 'no-store' })
-      const receiptCheques = [
-        ...(invoice.cheques || []),
-        ...(invoice.sale.cheques || []),
-        ...(sale.cheques || []),
-        ...database.cheques.filter((entry) => entry.referenceId === invoice.sale.id),
-      ].filter((entry, index, all) => all.findIndex((candidate) => candidate.id ? candidate.id === entry.id : candidate.number === entry.number && candidate.bank === entry.bank && Number(candidate.amount) === Number(entry.amount)) === index)
+      const receiptCheques = Array.isArray(invoice.cheques)
+        ? receiptBill({ ...invoice.sale, cheques: [] }, invoice.cheques).cheques
+        : receiptBill(invoice.sale, database.cheques).cheques
       setCurrentReceipt({
         ...invoice.sale,
         payments: {
@@ -407,7 +405,7 @@ export default function App() {
       })
     } catch (error) {
       setOperationError(error.message)
-      setCurrentReceipt({ ...sale, cheques: database.cheques.filter((entry) => entry.referenceId === sale.id) })
+      setCurrentReceipt(receiptBill(sale, database.cheques))
     }
     setReceiptReturnPage(returnPage)
     setCurrentPage('bill-receipt')

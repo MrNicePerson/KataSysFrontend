@@ -22,3 +22,9 @@ test('cancelled cheques are excluded and embedded fallback remains available', (
   assert.deepEqual(receiptBill(bill).cheques, bill.cheques)
   assert.deepEqual(receiptBill(bill, [{ id: 'ch', referenceId: 'sale', status: 'Cancelled' }]).cheques, [])
 })
+
+test('invoice does not count a saved cheque twice when embedded copy has a different id', () => {
+  const bill = { id: 'sale', cheques: [{ id: 'draft-1', number: '123', bank: 'ABC', amount: 5000 }] }
+  const saved = { id: 'ch-1', referenceId: 'sale', number: '123', bank: 'ABC', amount: 5000, status: 'Pending' }
+  assert.deepEqual(receiptBill(bill, [saved]).cheques, [saved])
+})
