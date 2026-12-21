@@ -15,6 +15,13 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
   const [returnError, setReturnError] = useState('')
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const saleItems = items.filter((item) => !item.isReturn && !item.returnQuantity)
+  const priceStatus = (item) => {
+    const product = products.find((entry) => entry.id === item.productId)
+    const cost = Number(product?.averageCost || 0)
+    const price = Number(item.price || 0) * (item.productType === 'tan' ? Number(item.metersPerTan || product?.metersPerTan || 0) : 1)
+    if (!cost || !price) return null
+    return price < cost - 0.005 ? 'loss' : price > cost + 0.005 ? 'profit' : 'even'
+  }
   useEffect(() => {
     if (!costOpen) return undefined
     const timer = setTimeout(() => setCostOpen(false), COST_VISIBLE_MS)
@@ -146,15 +153,16 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
                 </label>
 
                 <label className="flex items-center gap-1.5 text-xs text-[#718078] font-semibold">
-                  {item.productType === 'tan' ? 'Per meter (Rs.)' : 'Rate'}
+                  {item.productType === 'tan' ? 'Price per meter' : 'Price per suit'}
                   <input
                     type="number"
                     min="0"
-                    className="w-20 h-8 px-1.5 text-center rounded-lg border border-[#dfe4dc] text-sm text-[#12332d] font-medium focus:outline-none focus:border-[#155b4b]"
+                    className={`w-20 h-8 px-1.5 text-center rounded-lg border text-sm font-semibold focus:outline-none ${priceStatus(item) === 'loss' ? 'border-red-500 bg-red-50 text-red-800 focus:border-red-600' : priceStatus(item) === 'profit' ? 'border-green-600 bg-green-50 text-green-800 focus:border-green-700' : 'border-[#dfe4dc] text-[#12332d] focus:border-[#155b4b]'}`}
                     value={item.price === 0 || item.price === '0' ? '' : item.price}
                     placeholder="0"
                     onChange={(event) => onUpdateItem(item.id, 'price', event.target.value)}
                   />
+                  {priceStatus(item) && <span className={`text-[11px] ${priceStatus(item) === 'loss' ? 'text-red-700' : priceStatus(item) === 'profit' ? 'text-green-700' : 'text-[#718078]'}`}>{priceStatus(item) === 'loss' ? 'Loss' : priceStatus(item) === 'profit' ? 'Profit' : 'At cost'}</span>}
                 </label>
 
                 <div className="text-right min-w-[70px]">
