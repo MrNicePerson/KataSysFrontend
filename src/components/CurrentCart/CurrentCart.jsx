@@ -92,7 +92,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
   return (
     <section className="p-4 sm:p-6 lg:p-7 rounded-2xl bg-white border border-[#e2e6df] shadow-panel hover:border-[#155b4b]/20 hover:shadow-panel-hover transition-all flex flex-col">
       <div className="flex items-center justify-between gap-3 pb-4 border-b border-[#edf0eb]">
-        <h2 className="text-[#173b32] text-lg sm:text-xl lg:text-2xl font-semibold leading-tight">
+        <h2 id="current-cart-heading" className="text-[#173b32] text-lg sm:text-xl lg:text-2xl font-semibold leading-tight">
           Current cart
         </h2>
         <span className="px-3 py-1 rounded-lg bg-[#e8f2e3] text-[#557250] text-xs sm:text-sm font-semibold whitespace-nowrap">

@@ -9,6 +9,7 @@ import Payment from '../../components/Payment/Payment.jsx'
 import { calculatePaymentSummary } from '../../data/paymentCalculations.js'
 import { prepareSaleDraft } from '../../data/saleDraft.js'
 import { sellableProducts } from '../../data/sellableStock.js'
+import Swal from 'sweetalert2'
 
 const paymentMethodForDraft = (draft) => {
   const values = ['cash', 'bank', 'cheque'].filter((method) => Number(draft?.payments?.[method === 'bank' ? 'bankTransfer' : method] ?? draft?.payments?.[method] ?? 0) > 0)
@@ -418,6 +419,36 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
     if (paymentSummary.cheque > 0 && (!activeCheques.length || activeCheques.some((cheque) => !cheque.number.trim() || !cheque.bank.trim() || !Number.isFinite(Number(cheque.amount)) || Number(cheque.amount) <= 0 || !cheque.issued || cheque.expectedClearanceDate && !/^\d{4}-\d{2}-\d{2}$/.test(cheque.expectedClearanceDate)) || Math.abs(activeCheques.reduce((sum, cheque) => sum + Number(cheque.amount || 0), 0) - paymentSummary.cheque) > 0.005)) {
       setSaleMessage('Each cheque needs a number, bank, issue date and positive amount. Cheque amounts must match the cheque total.')
       return
+    }
+    const lossItems = currentStock.filter((item) => {
+      if (item.isReturn || item.returnQuantity) return false
+      const product = products.find((entry) => entry.id === item.productId)
+      const quantity = Number(item.quantity || 0)
+      const sold = quantity * Number(item.price || 0) * (product?.productType === 'tan' ? Number(product.metersPerTan || 0) : 1)
+      const cost = quantity * Number(product?.averageCost || 0)
+      return quantity > 0 && cost > sold + 0.005
+    })
+    if (lossItems.length) {
+      const names = lossItems.map((item) => item.name || item.code || 'Item').join(', ')
+      const choice = await Swal.fire({
+        icon: 'warning',
+        title: 'Items are selling below cost',
+        text: `${names}. You can review the cart or punch the bill anyway.`,
+        showCancelButton: true,
+        showDenyButton: true,
+        confirmButtonText: 'Punch the bill',
+        denyButtonText: 'Check',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: '#155b4b',
+        denyButtonColor: '#b45309',
+      })
+      if (!choice.isConfirmed) {
+        if (choice.isDenied) {
+          setSaleMessage(`Check the selling price for: ${names}.`)
+          saleRootRef.current?.querySelector('#current-cart-heading')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+        return
+      }
     }
     savingRef.current = true
     setSaving(true)
