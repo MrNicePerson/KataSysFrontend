@@ -19,7 +19,7 @@ export function dailyBankReceipts(database, date, names) {
   const payments = (database.payments || []).filter(entry => entry.method === 'bank' && entry.type === 'customer-payment')
   const sales = new Map((database.sales || []).map(sale => [sale.id, sale]))
   for (const payment of payments) {
-    if (String(payment.date || '').slice(0, 10) !== date) continue
+    if (date && String(payment.date || '').slice(0, 10) !== date) continue
     const account = (database.bankAccounts || []).find(account => account.id === payment.accountId)
     const sale = sales.get(payment.referenceId)
     const customer = (database.customers || []).find(row => row.id === payment.customerId)
@@ -31,7 +31,7 @@ export function dailyBankReceipts(database, date, names) {
     })
   }
   for (const sale of sales.values()) {
-    if (String(sale.date || '').slice(0, 10) !== date || payments.some(payment => payment.referenceId === sale.id)) continue
+    if ((date && String(sale.date || '').slice(0, 10) !== date) || payments.some(payment => payment.referenceId === sale.id)) continue
     const amount = sale.payments?.bank ?? sale.payments?.bankTransfer ?? 0
     add(sale.bankDetails?.bankName, amount, { id: sale.id, type: 'Bill payment', amount: Number(amount), party: sale.customer || 'Customer not specified', reference: sale.number || sale.id, note: '' })
   }
