@@ -29,6 +29,19 @@ const ownerRange = (owner) => IDBKeyRange.bound(`${scope}:${owner}`, `${scope}:$
 const put = (owner, entry) => withStore('readwrite', (store) => store.put(entry, entryKey(owner, entry)))
 const drop = (owner, entry) => withStore('readwrite', (store) => store.delete(entryKey(owner, entry)))
 
+// 401 (the session expired before the queue drained — the token is never stored, so this is
+// expected and the save must wait for a fresh sign-in), 408 and 429 are transient and keep
+// retrying. Everything else in the 4xx range is the server's final answer about this exact
+// request, so replaying it cannot help.
+const KEEP_RETRYING_STATUSES = new Set([401, 408, 429])
+
+// A save is given up on when the server (or a direct route reply that never reaches the shared
+// error handler) answered with a deterministic client error, or explicitly flagged the save as
+// rejected. A dropped connection, a timeout and a 5xx carry no such status and keep retrying.
+const isRejected = (error) =>
+  error.syncRejected === true
+  || (error.status >= 400 && error.status < 500 && !KEEP_RETRYING_STATUSES.has(error.status))
+
 export async function readPendingQueue(owner) {
   const entries = await withStore('readonly', (store) => store.getAll(ownerRange(owner)))
   return (entries || []).filter(Boolean).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
@@ -54,7 +67,7 @@ export async function saveWithLocalSync(owner, path, options) {
   } catch (error) {
     // A refusal is the server's considered answer, so the entry goes rather than being
     // retried for ever; the user sees why and can correct the entry.
-    if (error.syncRejected) { await drop(owner, entry); notify(); throw error }
+    if (isRejected(error)) { await drop(owner, entry); notify(); throw error }
     await put(owner, { ...entry, error: error.message })
     notify()
     const waiting = new Error('Saved on this device. It will reach the server by itself once the connection is back.')
@@ -76,7 +89,7 @@ export async function flushPendingSync(owner, token) {
         await drop(owner, entry)
         sent += 1
       } catch (error) {
-        if (error.syncRejected) { await drop(owner, entry); notify(); throw error }
+        if (isRejected(error)) { await drop(owner, entry); notify(); error.droppedSync = true; throw error }
         await put(owner, { ...entry, error: error.message })
         break
       }

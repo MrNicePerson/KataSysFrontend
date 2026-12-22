@@ -8,6 +8,10 @@ const retryDelay = (attempt) => Math.min(30000, 3000 * (2 ** Math.min(attempt, 4
 export default function SyncStatus({ owner, token, onRecovered }) {
   const [queue, setQueue] = useState([])
   const [error, setError] = useState('')
+  // A save the server refused and the queue gave up on. Kept apart from the ordinary, self-
+  // clearing status line: a dropped save is lost, so this notice stays until the user dismisses
+  // it and is never wiped by the next automatic flush.
+  const [dropped, setDropped] = useState('')
   const [busy, setBusy] = useState(false)
   const active = useRef(false)
   const attempts = useRef(0)
@@ -18,10 +22,22 @@ export default function SyncStatus({ owner, token, onRecovered }) {
   const flush = async () => {
     if (active.current) return
     active.current = true; setBusy(true); setError('')
+    let recovered = false
     try {
-      if (await flushPendingSync(owner, token)) { attempts.current = 0; await onRecovered() }
-    } catch (issue) { setError(issue.message) }
-    finally { active.current = false; setBusy(false); read() }
+      recovered = await flushPendingSync(owner, token)
+    } catch (issue) {
+      // flushPendingSync only throws when it gave up on a save the server refused and dropped
+      // it. The entry is gone, so the shop must know this change did not reach the server.
+      if (issue.droppedSync) setDropped(`This change was not saved: ${issue.message}`)
+      else setError(issue.message)
+    }
+    // Reloading the workspace is kept out of the catch above, so a failure here never reads as a
+    // dropped save (which would push the shop to re-enter something that did reach the server).
+    if (recovered) {
+      attempts.current = 0
+      try { await onRecovered() } catch (issue) { setError(issue.message) }
+    }
+    active.current = false; setBusy(false); read()
   }
   flushRef.current = flush
 
@@ -42,7 +58,7 @@ export default function SyncStatus({ owner, token, onRecovered }) {
     return () => clearTimeout(timer)
   }, [queue, token])
 
-  if (!queue.length && !error) return null
+  if (!queue.length && !error && !dropped) return null
   const stuck = queue.find((entry) => entry.error)
   return <aside role="status" className="mx-auto max-w-[1680px] p-4 text-sm bg-amber-50 text-amber-900">
     {queue.length > 0 && <>
@@ -50,6 +66,13 @@ export default function SyncStatus({ owner, token, onRecovered }) {
       <span className="ml-2">{queue.length} change{queue.length === 1 ? '' : 's'} waiting</span>
       <button type="button" disabled={busy} onClick={() => { attempts.current = 0; flush() }} className="ml-3 rounded border px-3 py-1 disabled:opacity-50">{busy ? 'Sending…' : 'Send now'}</button>
     </>}
-    {(error || stuck?.error) && <p role="alert">{error || stuck.error}</p>}
+    {dropped && <p role="alert" className="font-medium">
+      {dropped}
+      <button type="button" onClick={() => setDropped('')} className="ml-3 rounded border border-amber-300 px-2 py-0.5 text-amber-900">Dismiss</button>
+    </p>}
+    {(error || stuck?.error) && <p role="alert">
+      {error || stuck.error}
+      {error && <button type="button" onClick={() => setError('')} className="ml-3 rounded border border-amber-300 px-2 py-0.5 text-amber-900">Dismiss</button>}
+    </p>}
   </aside>
 }

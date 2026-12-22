@@ -67,3 +67,23 @@ test('a save the server refuses is dropped instead of being retried for ever', a
   await assert.rejects(saveWithLocalSync(owner, 'sales', { token: 'secret', method: 'POST', body: {} }), /Not enough available stock/)
   assert.deepEqual(await readPendingQueue(owner), [], 'the user can correct the entry and save again')
 })
+
+test('a deterministic 4xx with no rejected flag is still dropped (covers direct route replies)', async (t) => {
+  useBrowser(t)
+  const owner = 'owner-403'
+  // A plain 403 body — the shape a route that answers before the shared error handler sends.
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ error: 'Only an administrator can edit a saved daily opening.' }), { status: 403 }))
+
+  await assert.rejects(saveWithLocalSync(owner, 'daily-closing', { token: 'secret', method: 'POST', body: { type: 'opening' } }), /administrator/)
+  assert.deepEqual(await readPendingQueue(owner), [], 'a permanent refusal does not stay stuck for ever')
+})
+
+test('an expired session (401) is kept and retried, never dropped', async (t) => {
+  useBrowser(t)
+  const owner = 'owner-401'
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ error: 'Invalid or expired token.' }), { status: 401 }))
+
+  await assert.rejects(saveWithLocalSync(owner, 'sales', { token: 'stale', method: 'POST', body: {} }), /It will reach the server/)
+  const [held] = await readPendingQueue(owner)
+  assert.equal(held.path, 'sales', 'the save waits for a fresh sign-in instead of being lost')
+})
