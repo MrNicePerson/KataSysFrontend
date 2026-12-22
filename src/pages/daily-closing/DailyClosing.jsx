@@ -1,7 +1,7 @@
 import { BANK_OPTIONS } from '../../components/Payment/Payment.jsx'
 import { dailyBankReceipts } from '../../data/dailyBankReceipts.js'
 import { useEffect, useState } from 'react'
-import { CheckCircle2, Wallet, Landmark, TrendingUp, TrendingDown, Banknote, CalendarDays, ArrowRightLeft, ReceiptText, History, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, Wallet, Landmark, TrendingUp, TrendingDown, Banknote, CalendarDays, ArrowRightLeft, ReceiptText, History, ShieldCheck, X } from 'lucide-react'
 import { calculateBankBalanceSummary, calculateDailyProfit } from '../../data/businessLogic.js'
 import DailyClosingForm from '../../components/DailyClosingForm/DailyClosingForm.jsx'
 import SavedDailyRecords from '../../components/SavedDailyRecords/SavedDailyRecords.jsx'
@@ -16,10 +16,13 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
   const [editingOpening, setEditingOpening] = useState(false)
   const [opening, setOpening] = useState('')
   const [note, setNote] = useState('')
+  const [bankModal, setBankModal] = useState(null)
   const movement = calculateDailyClosing(database, date)
   const bankSummary = calculateBankBalanceSummary(database, date)
   const profit = calculateDailyProfit(database, date)
   const bankReceipts = dailyBankReceipts(database, date, BANK_OPTIONS.map(bank => bank.name))
+  const receiptRows = [...bankReceipts.accounts, ...(bankReceipts.unassigned ? [{ name: 'Bank not specified', amount: bankReceipts.unassigned, entries: bankReceipts.unassignedEntries }] : [])]
+  const selectedBank = receiptRows.find(row => row.name === bankModal?.name)
   const formatMoney = (value) => `Rs. ${Math.round(Number(value || 0)).toLocaleString()}`
   const matchesBranch = (entry) => String(entry.branchId || 'default') === String(branchId || 'default')
   const openingRecord = database.dailyClosings.find((entry) => entry.date === date && entry.type === 'opening' && matchesBranch(entry))
@@ -108,6 +111,12 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
   const financeTabs = ['summary', 'cheques', 'withdrawals', 'history']
   return (
     <main className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 min-h-screen bg-[#f7f9f8] text-[#193c34]">
+      {bankModal && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setBankModal(null) }}>
+        <section role="dialog" aria-modal="true" aria-label={bankModal.name ? `${bankModal.name} receipt details` : 'Amount sent to bank'} className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+          <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg font-bold">{bankModal.name || 'Amount sent to bank'}</h2><p className="text-sm text-[#718078]">{date} · {bankModal.name ? formatMoney(selectedBank?.amount) : formatMoney(bankReceipts.total)}</p></div><button type="button" aria-label="Close bank details" onClick={() => setBankModal(null)} className="rounded p-1 hover:bg-[#edf5ee]"><X size={20} /></button></div>
+          {bankModal.name ? <><button type="button" onClick={() => setBankModal({})} className="mt-4 text-sm font-semibold text-emerald-800 hover:underline">← All banks</button><div className="mt-3 divide-y divide-[#edf0eb]">{selectedBank?.entries.length ? selectedBank.entries.map((entry, index) => <div key={`${entry.id}-${index}`} className="flex flex-wrap justify-between gap-3 py-3 text-sm"><div><strong>{entry.type}</strong><p className="text-[#52645c]">{entry.party} · {entry.reference}</p>{entry.note && <p className="text-xs text-[#718078]">{entry.note}</p>}</div><strong>{formatMoney(entry.amount)}</strong></div>) : <p className="py-5 text-sm text-[#718078]">No receipts recorded for this bank.</p>}</div></> : <div className="mt-5 divide-y divide-[#edf0eb]">{receiptRows.map(row => <button key={row.name} type="button" onClick={() => setBankModal({ name: row.name })} className="flex w-full justify-between gap-3 py-3 text-left text-sm hover:text-emerald-800"><span>{row.name} <small className="block text-[#718078]">{row.entries.length} receipt(s)</small></span><strong>{formatMoney(row.amount)} →</strong></button>)}</div>}
+        </section>
+      </div>}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6 sm:mb-8">
         <div>
           <p className="text-[#70847b] text-xs sm:text-[13px] font-bold tracking-[3px] uppercase mb-1">
@@ -156,7 +165,7 @@ export default function DailyClosing({ database, onSave, onDelete, onReviewStock
           </article>)}
         </section>
         {canDaily('bankBalances') && <section className="rounded-2xl border border-[#e3eae5] bg-white p-5 sm:p-6 shadow-sm" aria-label="Saved bank balances">
-          <div className="mb-5"><h2 className="text-lg font-bold">Banks &amp; Wallets</h2><p className="text-xs text-[#75857b] mt-1">Money received on {date}</p></div>
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-bold">Banks &amp; Wallets</h2><p className="text-xs text-[#75857b] mt-1">Money received on {date}</p></div><button type="button" onClick={() => setBankModal({})} className="rounded-lg bg-[#155b4b] px-4 py-2 text-sm font-semibold text-white hover:bg-[#104b3e]">Amount sent to bank · {formatMoney(bankReceipts.total)}</button></div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {bankReceipts.accounts.map((row) => <article key={row.name} className="rounded-xl border border-[#e4eae5] bg-[#fbfdfb] p-4">
               <div className="flex items-center gap-2"><Landmark size={18} className="text-emerald-800" /><p className="text-sm font-semibold text-[#31473c]">{row.name}</p></div>
