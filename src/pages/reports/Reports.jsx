@@ -1,4 +1,3 @@
-import BankReceiptReport from '../../components/ReportCards/BankReceiptReport.jsx'
 import { useState } from 'react'
 import ReportCards from '../../components/ReportCards/ReportCards.jsx'
 import { localDateString } from '../../data/businessLogic.js'
@@ -33,7 +32,6 @@ export default function Reports({ database, permissions = {} }) {
       </div>}
       {!canFinancialReports && <p className="mb-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Financial report details are restricted for this account.</p>}
 
-      {canFinancialReports && <BankReceiptReport key={`${today}-${allTime}`} database={database} date={today} allTime={allTime} />}
       {canFinancialReports && <ReportCards database={database} today={today} monthStart={monthStart} allTime={allTime} />}
     </main>
   )

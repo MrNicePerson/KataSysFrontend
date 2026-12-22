@@ -1,3 +1,4 @@
+import BankReceiptReport from './BankReceiptReport.jsx'
 import { Fragment, useState } from 'react'
 import { reportCards } from '../../data/reportCards.js'
 import { inPeriod, periodFigures, reportBillFigures } from '../../data/reportSummary.js'
@@ -245,6 +246,7 @@ export default function ReportCards({ database = {}, today = '', monthStart = ''
   return (
     <>
       <section aria-label="Today and this month" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 mb-6">
+        <BankReceiptReport key={`${today}-${allTime}`} database={database} date={today} allTime={allTime} />
         {cards.map((card) => {
           const isClickable = clickable(card.key)
           return (
