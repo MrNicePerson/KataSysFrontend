@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import BillReceipt from '../../pages/bill-receipt/BillReceipt.jsx'
 import { useKeyboardScope } from '../../keyboard/useKeyboardScope.js'
 
-const money = (amount) => `Rs. ${Number(amount || 0).toLocaleString('en-PK', { maximumFractionDigits: 2 })}`
+const money = (amount) => `Rs. ${Number(amount || 0).toLocaleString('en-PK', { maximumFractionDigits: 0 })}`
 const displayDate = (value) => {
   if (!value) return '—'
   const [year, month, day] = String(value).slice(0, 10).split('-').map(Number)

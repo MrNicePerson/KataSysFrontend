@@ -123,7 +123,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
                   : Number(neededByProduct.get(item.productId) || 0) > Number(item.availableQuantity)
                     ? <small className="mt-0.5 block text-xs font-semibold text-red-700">Only {Number(item.availableQuantity)} available, cart has {Number(neededByProduct.get(item.productId))}.</small>
                     : <small className="mt-0.5 block text-xs text-[#718078]">Available: {Number(item.availableQuantity)}{item.productType === 'tan' ? ' Tan' : ''}</small>}
-                {costOpen && <small className="mt-0.5 block text-xs font-semibold text-[#8a5a12]">Bought for Rs. {lineCost(item, products).toLocaleString()}</small>}
+                {costOpen && <small className="mt-0.5 block text-xs font-semibold text-[#8a5a12]">Bought for Rs. {lineCost(item, products).toLocaleString(undefined, { maximumFractionDigits: 0 })}</small>}
               </div>
 
               <div className="flex flex-wrap items-center justify-start gap-3 self-start max-w-full">
@@ -159,7 +159,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
 
                 <div className="text-right min-w-[70px]">
                   <strong className="block text-[#12332d] text-sm sm:text-base font-bold">
-                    Rs. {((Number(item.quantity) || 0) * (Number(item.price) || 0) * (item.productType === 'tan' ? Number(item.metersPerTan || 0) : 1)).toLocaleString()}
+                    Rs. {((Number(item.quantity) || 0) * (Number(item.price) || 0) * (item.productType === 'tan' ? Number(item.metersPerTan || 0) : 1)).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                   </strong>
                 </div>
 
@@ -283,7 +283,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
                 </small>
               </div>
               <div className="flex items-center gap-3">
-                <strong className="text-red-700">Rs. {(item.quantity * Math.abs(item.price)).toLocaleString()}</strong>
+                <strong className="text-red-700">Rs. {(item.quantity * Math.abs(item.price)).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
                 <button
                   type="button"
                   aria-label={`Remove return ${item.returnCode || item.name}`}
@@ -302,17 +302,17 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
       <div className="mt-6 space-y-3 pt-4 border-t border-[#edf0eb]">
         {scheduledPromises.length > 0 && <div className="rounded-lg bg-[#f1f6ea] px-3 py-2 text-xs font-semibold text-[#155b4b]" aria-live="polite">
           <p>{scheduledPromises.length} {scheduledPromises.length === 1 ? 'payment' : 'payments'} scheduled</p>
-          <p className="mt-0.5 font-medium">Next: Rs. {Number(scheduledPromises[0].amount).toLocaleString()} on {new Date(`${scheduledPromises[0].dueDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
+          <p className="mt-0.5 font-medium">Next: Rs. {Number(scheduledPromises[0].amount).toLocaleString(undefined, { maximumFractionDigits: 0 })} on {new Date(`${scheduledPromises[0].dueDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</p>
         </div>}
         <div className="flex justify-between items-center text-sm sm:text-base text-[#29443b]">
           <span>Sale subtotal</span>
-          <strong className="font-bold">Rs. {Math.round(subtotal).toLocaleString()}</strong>
+          <strong className="font-bold">Rs. {Math.round(subtotal).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
         </div>
 
         {costOpen && <div className="rounded-lg bg-[#fdf8ef] px-3 py-2 text-xs font-semibold text-[#8a5a12]">
-          <div className="flex justify-between"><span>Bought for</span><strong>Rs. {buyingTotal.toLocaleString()}</strong></div>
+          <div className="flex justify-between"><span>Bought for</span><strong>Rs. {buyingTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong></div>
           {/* What the bill earns if it is settled as it stands, discount and returns included. */}
-          <div className="flex justify-between mt-0.5"><span>Profit at this price</span><strong>Rs. {(settlementBalance - buyingTotal).toLocaleString()}</strong></div>
+          <div className="flex justify-between mt-0.5"><span>Profit at this price</span><strong>Rs. {(settlementBalance - buyingTotal).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong></div>
           {costUnknown && <p className="mt-1 font-medium">An item has no buying price recorded, so the profit is higher than it looks.</p>}
         </div>}
 
@@ -346,12 +346,12 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
         </div>
         {returnItems.length > 0 && <div className="flex justify-between items-center text-sm text-[#29443b]">
           <span>Returned goods value</span>
-          <strong className="font-bold">− Rs. {returnTotal.toLocaleString()}</strong>
+          <strong className="font-bold">− Rs. {returnTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
         </div>}
       </div>
 
       {settlementBalance < 0 && <div className="mb-3 p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-sm font-semibold">
-        Refund Payable to Customer: Rs. {Math.abs(settlementBalance).toLocaleString()}
+        Refund Payable to Customer: Rs. {Math.abs(settlementBalance).toLocaleString(undefined, { maximumFractionDigits: 0 })}
         <label className="mt-3 flex items-center gap-2 text-xs font-medium">
           Refund method
           <select value={refundType} onChange={(event) => onRefundTypeChange?.(event.target.value)} className="h-9 px-2 rounded-lg border border-blue-200 bg-white">
@@ -361,7 +361,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
         </label>
       </div>}
       {settlementBalance > 0 && returnItems.length > 0 && <p className="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm font-semibold">
-        Additional Payment Due from Customer: Rs. {settlementBalance.toLocaleString()}
+        Additional Payment Due from Customer: Rs. {settlementBalance.toLocaleString(undefined, { maximumFractionDigits: 0 })}
       </p>}
       {settlementBalance === 0 && returnItems.length > 0 && <p className="mb-3 p-3 rounded-xl bg-[#eaf3e7] border border-[#d2e4ce] text-[#155b4b] text-sm font-semibold">
         No Additional Payment or Refund Required.
@@ -370,7 +370,7 @@ export default function CurrentCart({ items, discount, discountInput, paymentPro
       <div className="my-5 p-4 sm:p-5 rounded-xl bg-[#f1f6ea] border border-[#e2ebd7] flex justify-between items-center">
         <span className="text-xs sm:text-sm font-semibold text-[#173b32] uppercase tracking-wider">{settlementBalance < 0 ? 'Refund amount' : 'Amount due'}</span>
         <strong className="text-xl sm:text-2xl lg:text-3xl font-bold text-[#155b4b]">
-          Rs. {Math.round(total).toLocaleString()}
+          Rs. {Math.round(total).toLocaleString(undefined, { maximumFractionDigits: 0 })}
         </strong>
       </div>
 

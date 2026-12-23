@@ -43,7 +43,7 @@ export default function OldItemReturn({ suppliers, onAdd, onClose }) {
         <label className="block text-sm font-medium">Condition<select className={inputClass} value={values.returnCondition} onChange={(event) => change('returnCondition', event.target.value)}><option value="sellable">Return</option><option value="replace">Replace</option><option value="damaged">Defective</option></select></label>
         <label className="block text-sm font-medium">Reason / notes<input className={inputClass} value={values.reason} onChange={(event) => change('reason', event.target.value)} /></label>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e2e6df] pt-3 sm:col-span-2">
-          <p className="text-sm font-semibold" aria-live="polite">Total customer credit: Rs. {((Number(values.quantity) || 0) * (Number(values.returnValue) || 0)).toLocaleString()}</p>
+          <p className="text-sm font-semibold" aria-live="polite">Total customer credit: Rs. {((Number(values.quantity) || 0) * (Number(values.returnValue) || 0)).toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
           <button type="submit" className="rounded-lg bg-[#155b4b] px-5 py-2.5 font-semibold text-white focus:outline-none focus:ring-2 focus:ring-[#155b4b] focus:ring-offset-2">Add old return to bill</button>
         </div>
       </form>

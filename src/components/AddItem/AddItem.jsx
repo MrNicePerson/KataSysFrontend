@@ -29,7 +29,7 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [] }) {
     product.itemCode,
     product.batchNumber,
     `${Math.max(0, Number(product.stockQuantity || 0) - Number(product.reservedQuantity || 0)).toLocaleString()} available`,
-    `Rs. ${Number(isTan(product) ? tanSaleRate(product) : Number(product.salePrice || 0)).toLocaleString()}${isTan(product) ? ' / meter' : ''}`,
+    `Rs. ${Number(isTan(product) ? tanSaleRate(product) : Number(product.salePrice || 0)).toLocaleString(undefined, { maximumFractionDigits: 0 })}${isTan(product) ? ' / meter' : ''}`,
   ].filter(Boolean).join(' · ')
   const productArticle = (product) => product.articleNumber || product.article || product.code
 
@@ -222,7 +222,7 @@ export default function AddItem({ onAddItem, onSkipEmptyItem, products = [] }) {
                   onClick={() => selectProduct(product)}
                 >
                   {isTan(product) ? <span className="text-xs font-bold text-[#7a5a2a]">Tan</span> : <><span className="w-fit rounded bg-[#e8f2e3] px-2 py-0.5 text-xs font-bold text-[#155b4b]">Suit</span>{productArticle(product) && <span className="text-sm sm:text-base text-black font-bold">Article: {productArticle(product)}</span>}</>}
-                  {isTan(product) ? <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:text-[13px]"><strong>Tan name: {product.name}</strong><span>Type: {product.tanType}</span><span>Batch: {product.batchNumber}</span><span>Available: {Math.max(0, Number(product.stockQuantity || 0) - Number(product.reservedQuantity || 0))} Tan</span><span>Total length: {product.metersPerTan} meters / Tan</span><strong>Total price: Rs. {Math.round(Number(product.salePrice || 0)).toLocaleString()} / Tan</strong><span>Per meter: Rs. {tanSaleRate(product).toLocaleString()}</span></div> : <><span className="text-xs sm:text-[13px] font-normal text-[#12332d]">Brand Name: {product.brandName || product.name || product.productName}</span><span className="text-xs sm:text-[13px] text-[#718078] font-medium">{productDetails(product)}</span></>}
+                  {isTan(product) ? <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:text-[13px]"><strong>Tan name: {product.name}</strong><span>Type: {product.tanType}</span><span>Batch: {product.batchNumber}</span><span>Available: {Math.max(0, Number(product.stockQuantity || 0) - Number(product.reservedQuantity || 0))} Tan</span><span>Total length: {product.metersPerTan} meters / Tan</span><strong>Total price: Rs. {Math.round(Number(product.salePrice || 0)).toLocaleString(undefined, { maximumFractionDigits: 0 })} / Tan</strong><span>Per meter: Rs. {tanSaleRate(product).toLocaleString()}</span></div> : <><span className="text-xs sm:text-[13px] font-normal text-[#12332d]">Brand Name: {product.brandName || product.name || product.productName}</span><span className="text-xs sm:text-[13px] text-[#718078] font-medium">{productDetails(product)}</span></>}
                 </button>
               ))}
             </div>

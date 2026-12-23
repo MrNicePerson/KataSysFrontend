@@ -296,7 +296,7 @@ export default function CreateBillModal({ customers = [], products = [], onClose
                         />
                       </td>
                       <td className="py-2 px-2 text-right font-bold text-[#173b32]">
-                        Rs. {(item.quantity * item.price).toLocaleString()}
+                        Rs. {(item.quantity * item.price).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                       </td>
                       <td className="py-2 px-2 text-center">
                         {items.length > 1 && (
@@ -363,25 +363,25 @@ export default function CreateBillModal({ customers = [], products = [], onClose
               <div className="p-4 rounded-xl bg-white border border-[#dfe4dc] space-y-2 text-xs sm:text-sm">
                 <div className="flex justify-between text-[#718078]">
                   <span>Subtotal</span>
-                  <strong className="text-[#173b32]">Rs. {Math.round(subtotal).toLocaleString()}</strong>
+                  <strong className="text-[#173b32]">Rs. {Math.round(subtotal).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between text-red-600">
                     <span>Discount</span>
-                    <strong>− Rs. {Math.round(discount).toLocaleString()}</strong>
+                    <strong>− Rs. {Math.round(discount).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-bold text-[#155b4b] pt-2 border-t border-[#edf0eb]">
                   <span>Total bill</span>
-                  <strong>Rs. {Math.round(total).toLocaleString()}</strong>
+                  <strong>Rs. {Math.round(total).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
                 </div>
                 <div className="flex justify-between text-[#718078]">
                   <span>Total paid</span>
-                  <strong className="text-[#155b4b]">Rs. {Math.round(totalPaid).toLocaleString()}</strong>
+                  <strong className="text-[#155b4b]">Rs. {Math.round(totalPaid).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
                 </div>
                 <div className="flex justify-between text-red-700 font-semibold">
                   <span>Due at sale</span>
-                  <strong>Rs. {Math.round(due).toLocaleString()}</strong>
+                  <strong>Rs. {Math.round(due).toLocaleString(undefined, { maximumFractionDigits: 0 })}</strong>
                 </div>
               </div>
             </div>

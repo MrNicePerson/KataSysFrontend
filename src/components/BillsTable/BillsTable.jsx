@@ -52,14 +52,14 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
                   <td className="px-4 sm:px-6 py-4 font-medium">{bill.customer}</td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078]">{bill.date}</td>
                   <td className="px-4 sm:px-6 py-4 font-semibold text-[#173b32]">
-                    Rs. {Math.round(Number(bill.total || 0)).toLocaleString()}
+                    Rs. {Math.round(Number(bill.total || 0)).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#155b4b] font-medium">
-                    Rs. {Math.round(Number(bill.paid || 0)).toLocaleString()}
+                    Rs. {Math.round(Number(bill.paid || 0)).toLocaleString(undefined, { maximumFractionDigits: 0 })}
                   </td>
                   <td className="px-4 sm:px-6 py-4 font-medium">
                     {Number(bill.due || 0) > 0
-                      ? <span className="text-red-700">Rs. {Math.round(Number(bill.due)).toLocaleString()}</span>
+                      ? <span className="text-red-700">Rs. {Math.round(Number(bill.due)).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                       : <span className="text-[#c0c8c3]">—</span>}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-[#718078] text-xs">
@@ -67,7 +67,7 @@ export default function BillsTable({ bills = [], products = [], returns = [], on
                   </td>
                   <td className="px-4 sm:px-6 py-4 font-medium">
                     {billReturns(bill, returns) > 0
-                      ? <span className="text-amber-700">Rs. {billReturns(bill, returns).toLocaleString()}</span>
+                      ? <span className="text-amber-700">Rs. {billReturns(bill, returns).toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
                       : <span className="text-[#c0c8c3]">—</span>}
                   </td>
                   <td className="px-4 sm:px-6 py-4 text-right whitespace-nowrap">
