@@ -28,9 +28,13 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
     const parts = String(value).slice(0, 10).split('-')
     return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : value
   }
-  const subtotal = bill.subtotal ?? bill.items?.reduce((sum, item) => sum + num(item.lineTotal ?? num(item.quantity) * num(item.price) * (item.productType === 'tan' ? num(item.metersPerTan) : 1)), 0) ?? bill.total ?? 0
+  const isReturn = item => Boolean(item.isReturn || item.originalSaleId || num(item.lineTotal ?? item.price) < 0)
+  const lineAmount = item => num(item.lineTotal ?? num(item.quantity) * num(item.price ?? item.unitPrice) * (item.productType === 'tan' ? num(item.metersPerTan) : 1))
+  const returnTotal = num(bill.returnTotal ?? (bill.items || []).filter(isReturn).reduce((sum, item) => sum + Math.abs(lineAmount(item)), 0))
+  const returnedQty = (bill.items || []).filter(isReturn).reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
+  const subtotal = bill.subtotal ?? bill.items?.filter(item => !isReturn(item)).reduce((sum, item) => sum + lineAmount(item), 0) ?? bill.total ?? 0
   const discount = num(bill.discount)
-  const total = num(bill.total ?? (subtotal - discount))
+  const total = num(bill.total ?? (subtotal - discount - returnTotal))
   const cash = num(bill.payments?.cash ?? bill.paid)
   const bank = num(bill.payments?.bank)
   const cheque = Math.max(
@@ -42,7 +46,7 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
   const due = num(bill.due ?? Math.max(0, total - paid))
   const previousBalance = num(bill.previousBalance ?? bill.customerPreviousBalance ?? bill.openingBalance)
   const remaining = num(bill.totalRemaining ?? bill.remainingBalance ?? (previousBalance + due))
-  const totalQty = (bill.items || []).reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
+  const totalQty = (bill.items || []).filter(item => !isReturn(item)).reduce((sum, item) => sum + Math.abs(num(item.quantity)), 0)
   const rows = bill.items?.length ? bill.items : [{ name: `${bill.customer || 'Customer'} purchase`, quantity: 1, price: total }]
   const articleFor = (item) => {
     const product = products.find((entry) => entry.id === item.productId)
@@ -200,10 +204,10 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
               {rows.map((item, index) => (
                 <tr key={item.id || index}>
                   <td className="sr">{index + 1}</td>
-                  <td className="item">{articleFor(item)}{(item.shade || item.colour || item.color || item.variant || item.description) ? ` ${item.shade || item.colour || item.color || item.variant || item.description}` : ''}</td>
+                  <td className="item">{isReturn(item) && <strong>RETURN − </strong>}{articleFor(item)}{(item.shade || item.colour || item.color || item.variant || item.description) ? ` ${item.shade || item.colour || item.color || item.variant || item.description}` : ''}</td>
                   <td className="qty">{Math.abs(num(item.quantity))}{item.productType === 'tan' ? ' Tan' : ''}{item.productType === 'tan' ? <small className="block">{item.metersPerTan} m / Tan</small> : null}</td>
                   <td className="rate">{item.productType === 'tan' ? `${plainMoney(Math.abs(item.price ?? item.unitPrice))} / m` : plainMoney(Math.abs(item.price ?? item.unitPrice))}{item.productType === 'tan' ? <small className="block">{item.tanType} · {item.batchNumber}</small> : null}</td>
-                  <td className="amount">{plainMoney(item.lineTotal ?? num(item.quantity) * num(item.price ?? item.unitPrice) * (item.productType === 'tan' ? num(item.metersPerTan) : 1))}</td>
+                  <td className="amount">{isReturn(item) ? `− ${plainMoney(Math.abs(lineAmount(item)))}` : plainMoney(lineAmount(item))}</td>
                 </tr>
               ))}
               {Array.from({ length: emptyRows }).map((_, index) => <tr key={`empty-${index}`}><td className="sr">&nbsp;</td><td/><td/><td/><td/></tr>)}
@@ -218,8 +222,10 @@ export default function BillReceipt({ bill, products = [], onClose, onEdit, clos
             {paymentRows.length ? paymentRows.map(([method, amount]) => <div className="summary-row" key={method}><span>{method}</span><strong>Rs. {plainMoney(amount)}</strong></div>) : <div className="summary-row"><span>Paid</span><strong>Rs. {plainMoney(paid)}</strong></div>}
           </div>
           <div>
-            <div className="summary-row"><span>Gross Total</span><strong>Rs. {plainMoney(total)}</strong></div>
+            <div className="summary-row"><span>Gross Total</span><strong>Rs. {plainMoney(subtotal)}</strong></div>
             <div className="summary-row"><span>Discount</span><strong>Rs. {plainMoney(discount)}</strong></div>
+            {returnTotal > 0 && <div className="summary-row"><span>Less: Returned goods ({returnedQty} items)</span><strong>− Rs. {plainMoney(returnTotal)}</strong></div>}
+            <div className="summary-row"><span>Net invoice total</span><strong>Rs. {plainMoney(total)}</strong></div>
             <div className="summary-row"><span>Previous Balance</span><strong>Rs. {plainMoney(previousBalance)}</strong></div>
             <div className="remaining"><span>Total Remaining</span><span>Rs. {plainMoney(remaining)}</span></div>
           </div>
