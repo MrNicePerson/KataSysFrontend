@@ -709,6 +709,8 @@ const additionalUrduMessages = {
   'credit': 'ادھار',
   'quotation': 'کوٹیشن',
   'held': 'روکا گیا',
+  'Edit': 'ترمیم',
+  'Edit expense': 'خرچ میں ترمیم',
 }
 
 const translatedAttributes = ['placeholder', 'title', 'aria-label']

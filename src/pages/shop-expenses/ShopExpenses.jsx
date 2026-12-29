@@ -2,9 +2,29 @@ import { useState } from 'react'
 import FormDialog from '../../components/FormDialog/FormDialog.jsx'
 import { localDateString } from '../../data/businessLogic.js'
 
-export default function ShopExpenses({ expenses = [], financeEntries = [], onCreate }) {
+const categoryOptions = [
+  { value: 'Shop expense', label: 'Shop expense' },
+  { value: 'Personal withdrawal', label: 'Personal withdrawal' },
+  { value: 'Utilities', label: 'Utilities' },
+  { value: 'Rent', label: 'Rent' },
+  { value: 'Salaries', label: 'Salaries' },
+  { value: 'Transport', label: 'Transport' },
+  { value: 'Repairs', label: 'Repairs' },
+  { value: 'Tea / Food', label: 'Tea / Food' },
+  { value: 'Misc', label: 'Misc' },
+]
+const methodOptions = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'bank', label: 'Bank transfer' },
+]
+
+export default function ShopExpenses({ expenses = [], financeEntries = [], onCreate, onUpdate }) {
   const entries = [...expenses, ...financeEntries]
+  // Capital and transfers share this list but are kept apart from expenses, so only a row
+  // that came from the expense ledger can be corrected here.
+  const editableIds = new Set(onUpdate ? expenses.map((entry) => entry.id) : [])
   const [isAddingExpense, setAddingExpense] = useState(false)
+  const [editingExpense, setEditingExpense] = useState(null)
   const today = localDateString()
   const todayDate = new Date(`${today}T00:00:00`)
   const dayOfWeek = todayDate.getDay() || 7
@@ -73,6 +93,13 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
     if (!created) return null
     setAddingExpense(false)
     return created
+  }
+
+  const updateExpense = async (changes) => {
+    const saved = await onUpdate?.(editingExpense.id, changes)
+    if (!saved) return null
+    setEditingExpense(null)
+    return saved
   }
 
   return (
@@ -178,6 +205,7 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
               <th className="px-4 sm:px-6 py-3.5">Description</th>
               <th className="px-4 sm:px-6 py-3.5">Method</th>
               <th className="px-4 sm:px-6 py-3.5 text-right">Amount</th>
+              {onUpdate && <th className="px-4 sm:px-6 py-3.5 text-right">Action</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-[#edf0eb]">
@@ -192,11 +220,25 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
                   <td className="px-4 sm:px-6 py-4 text-right font-bold text-[#155b4b]">
                     Rs. {Math.round(Number(entry.amount || 0)).toLocaleString()}
                   </td>
+                  {onUpdate && (
+                    <td className="px-4 sm:px-6 py-4 text-right">
+                      {editableIds.has(entry.id) && (
+                        <button
+                          type="button"
+                          aria-label={`Edit ${entry.category || 'expense'} of Rs. ${Math.round(Number(entry.amount || 0)).toLocaleString()} on ${entry.date}`}
+                          onClick={() => setEditingExpense(entry)}
+                          className="h-9 px-3 rounded-lg border border-[#dfe4dc] bg-white text-xs font-semibold text-[#155b4b] hover:bg-[#f6f8f1] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="6" className="px-4 sm:px-6 py-8 text-center text-[#718078]">
+                <td colSpan={onUpdate ? 7 : 6} className="px-4 sm:px-6 py-8 text-center text-[#718078]">
                   No entries for this date range.
                 </td>
               </tr>
@@ -226,26 +268,13 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
               label: 'Category',
               freeform: true,
               placeholder: 'Type a new category or pick one',
-              options: [
-                { value: 'Shop expense', label: 'Shop expense' },
-                { value: 'Personal withdrawal', label: 'Personal withdrawal' },
-                { value: 'Utilities', label: 'Utilities' },
-                { value: 'Rent', label: 'Rent' },
-                { value: 'Salaries', label: 'Salaries' },
-                { value: 'Transport', label: 'Transport' },
-                { value: 'Repairs', label: 'Repairs' },
-                { value: 'Tea / Food', label: 'Tea / Food' },
-                { value: 'Misc', label: 'Misc' },
-              ],
+              options: categoryOptions,
             },
             { name: 'paidTo', label: 'Paid to', required: false },
             {
               name: 'method',
               label: 'Payment method',
-              options: [
-                { value: 'cash', label: 'Cash' },
-                { value: 'bank', label: 'Bank transfer' },
-              ],
+              options: methodOptions,
             },
             { name: 'amount', label: 'Amount', type: 'number', min: '1' },
             { name: 'description', label: 'Description', required: false },
@@ -254,6 +283,34 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
           ]}
           onClose={() => setAddingExpense(false)}
           onSave={addExpense}
+        />
+      )}
+
+      {editingExpense && (
+        <FormDialog
+          title="Edit expense"
+          fields={[
+            { name: 'amount', label: 'Amount', type: 'number', min: '0.01', step: 'any', defaultValue: editingExpense.amount },
+            { name: 'date', label: 'Date', type: 'date', defaultValue: String(editingExpense.date || '').slice(0, 10) },
+            {
+              name: 'category',
+              label: 'Category',
+              freeform: true,
+              placeholder: 'Type a new category or pick one',
+              defaultValue: editingExpense.category || '',
+              options: categoryOptions,
+            },
+            { name: 'paidTo', label: 'Paid to', required: false, defaultValue: editingExpense.paidTo || '' },
+            {
+              name: 'method',
+              label: 'Payment method',
+              defaultValue: editingExpense.method || 'cash',
+              options: editingExpense.method === 'cheque' ? [...methodOptions, { value: 'cheque', label: 'Cheque' }] : methodOptions,
+            },
+            { name: 'description', label: 'Description', required: false, defaultValue: editingExpense.description || '' },
+          ]}
+          onClose={() => setEditingExpense(null)}
+          onSave={updateExpense}
         />
       )}
     </main>

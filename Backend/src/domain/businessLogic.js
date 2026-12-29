@@ -593,6 +593,7 @@ export function runDatabaseCommand(database, command, input = {}, context = {}) 
     case 'supplier-return': return processSupplierReturn(database, input)
     case 'account-payment': return recordAccountPayment(database, input)
     case 'expense': return recordExpense(database, input)
+    case 'update-expense': return updateExpense(database, input)
     case 'cheque-status': return updateChequeStatus(database, input.chequeId, input.status, { actor: context.actor, remarks: input.remarks, bounceDate: input.bounceDate, bounceReason: input.bounceReason, bankCharges: input.bankCharges })
     case 'cheque-details': return updateChequeDetails(database, input, context.actor)
     case 'hold-order': return recordHeldOrder(database, input)
@@ -711,6 +712,39 @@ export function recordExpense(database, input) {
   const expense = record('expense', { category: input.category || 'Other', amount, date: dateOf(input.date), description: input.description || '', paidTo: input.paidTo || '', method, account: input.account || method })
   const next = { ...database, expenses: [expense, ...database.expenses], auditHistory: addAudit(database, 'expense', expense.id, `${expense.category} expense recorded`) }
   return { database: next, record: expense }
+}
+
+// Corrects a saved expense or withdrawal in place. Totals, reports and the daily closing are
+// all worked out from this row, so they follow the new amount without a separate reversal.
+export function updateExpense(database, input) {
+  const expense = database.expenses.find((entry) => entry.id === input.expenseId)
+  if (!expense) throw new Error('Expense could not be found.')
+  const amount = input.amount == null ? Number(expense.amount || 0) : amountOf(input.amount)
+  if (amount <= 0) throw new Error('Expense amount must be greater than zero.')
+  const method = input.method || expense.method || 'cash'
+  if (!['cash', 'bank', 'cheque'].includes(method)) throw new Error('Expense method must be cash, bank, or cheque.')
+  const text = (value, saved) => value == null ? saved || '' : String(value).trim()
+  const updated = {
+    ...expense,
+    category: text(input.category, expense.category) || 'Other',
+    amount,
+    date: dateOf(input.date || String(expense.date || '').slice(0, 10)),
+    description: text(input.description, expense.description),
+    paidTo: text(input.paidTo, expense.paidTo),
+    method,
+    account: !expense.account || expense.account === expense.method ? method : expense.account,
+    updatedAt: now(),
+  }
+  const rupees = (value) => `Rs. ${Number(value || 0).toLocaleString()}`
+  const changes = [
+    ...(Number(expense.amount || 0) !== amount ? [`amount ${rupees(expense.amount)} to ${rupees(amount)}`] : []),
+    ...['date', 'category', 'method', 'paidTo', 'description']
+      .filter((key) => String(expense[key] || '') !== String(updated[key] || ''))
+      .map((key) => `${key === 'paidTo' ? 'paid to' : key} ${expense[key] || 'blank'} to ${updated[key] || 'blank'}`),
+  ]
+  if (!changes.length) return { database, record: expense }
+  const next = { ...database, expenses: database.expenses.map((entry) => entry.id === expense.id ? updated : entry), auditHistory: addAudit(database, 'expense-update', expense.id, `${expense.category || 'Other'} expense updated: ${changes.join(', ')}`) }
+  return { database: next, record: updated }
 }
 
 export function updateChequeStatus(database, chequeId, status, options = {}) {
