@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import FormDialog from '../../components/FormDialog/FormDialog.jsx'
+import PaidToModal from '../../components/PaidToModal/PaidToModal.jsx'
 import { localDateString } from '../../data/businessLogic.js'
 
 const categoryOptions = [
@@ -25,6 +26,7 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
   const editableIds = new Set(onUpdate ? expenses.map((entry) => entry.id) : [])
   const [isAddingExpense, setAddingExpense] = useState(false)
   const [editingExpense, setEditingExpense] = useState(null)
+  const [isPaidToOpen, setPaidToOpen] = useState(false)
   const today = localDateString()
   const todayDate = new Date(`${today}T00:00:00`)
   const dayOfWeek = todayDate.getDay() || 7
@@ -116,13 +118,23 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
             Daily expenses and personal withdrawals in one simple list.
           </p>
         </div>
-        <button
-          className="h-11 sm:h-12 px-5 rounded-xl bg-[#155b4b] hover:bg-[#104b3e] text-white text-xs sm:text-sm font-semibold transition-all shadow-sm cursor-pointer whitespace-nowrap active:scale-98"
-          type="button"
-          onClick={() => setAddingExpense(true)}
-        >
-          + Add expense
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className="h-11 sm:h-12 px-5 rounded-xl border border-[#155b4b] bg-white hover:bg-[#f6f8f1] text-[#155b4b] text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap active:scale-98"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setPaidToOpen(true)}
+          >
+            Paid to
+          </button>
+          <button
+            className="h-11 sm:h-12 px-5 rounded-xl bg-[#155b4b] hover:bg-[#104b3e] text-white text-xs sm:text-sm font-semibold transition-all shadow-sm cursor-pointer whitespace-nowrap active:scale-98"
+            type="button"
+            onClick={() => setAddingExpense(true)}
+          >
+            + Add expense
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 my-6">
@@ -246,6 +258,8 @@ export default function ShopExpenses({ expenses = [], financeEntries = [], onCre
           </tbody>
         </table>
       </div>
+
+      {isPaidToOpen && <PaidToModal expenses={expenses.filter(inRange)} range={activeRange} onClose={() => setPaidToOpen(false)} />}
 
       {isAddingExpense && (
         <FormDialog

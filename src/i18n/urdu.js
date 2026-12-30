@@ -711,6 +711,16 @@ const additionalUrduMessages = {
   'held': 'روکا گیا',
   'Edit': 'ترمیم',
   'Edit expense': 'خرچ میں ترمیم',
+  'Back': 'واپس',
+  'Last paid': 'آخری ادائیگی',
+  'Name not entered': 'نام درج نہیں',
+  'Monday': 'پیر',
+  'Tuesday': 'منگل',
+  'Wednesday': 'بدھ',
+  'Thursday': 'جمعرات',
+  'Friday': 'جمعہ',
+  'Saturday': 'ہفتہ',
+  'Sunday': 'اتوار',
 }
 
 const translatedAttributes = ['placeholder', 'title', 'aria-label']
