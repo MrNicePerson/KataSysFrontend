@@ -1,6 +1,10 @@
 import { apiRequest } from './client.js'
 
-const scope = String(import.meta.env?.VITE_API_URL || '/api')
+// A name for the live queue, not an address that is called: requests go to VITE_API_URL. It keeps
+// the first live address for good, because saves waiting on a shop's device are filed under it and
+// would be stranded there if it followed the API to a new host.
+const LIVE_QUEUE = 'https://katasysbackend.onrender.com/api'
+const scope = import.meta.env?.VITE_API_URL ? LIVE_QUEUE : '/api'
 const notify = () => window.dispatchEvent(new Event('katasys-sync-status'))
 
 async function withStore(mode, work) {
