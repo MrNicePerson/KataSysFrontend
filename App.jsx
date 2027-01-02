@@ -13,6 +13,7 @@ import SignIn from './src/components/SignIn/SignIn.jsx'
 import { createEmptyDatabase } from './src/data/businessLogic.js'
 import { receiptBill } from './src/data/receiptBill.js'
 import { getSaleDayStatus } from './src/data/saleDayStatus.js'
+import { billBackdate, shiftDate } from './src/data/billBackdate.js'
 import SaleAccessGate from './src/components/SaleAccessGate/SaleAccessGate.jsx'
 import { useDocumentLanguage } from './src/i18n/urdu.js'
 import { createTripleRightShortcut, navigationReturnTarget } from './src/keyboard/sidebarNavigation.js'
@@ -119,6 +120,8 @@ export default function App() {
     try { return localStorage.getItem('katasys-active-tab') || 'tab-1' } catch { return 'tab-1' }
   })
   const [serverSaleDayStatus, setServerSaleDayStatus] = useState(null)
+  // Kept as long as the sign-in, so a reload cannot put a half-entered old bill back on today.
+  const [chosenBillDate, setChosenBillDate] = useState(() => sessionStorage.getItem('katasys-bill-date') || '')
   const [dailyClosingInitialTab, setDailyClosingInitialTab] = useState('overview')
   const [openingRedirectToSale, setOpeningRedirectToSale] = useState(false)
   const menuButtonRef = useRef(null)
@@ -227,18 +230,24 @@ export default function App() {
   const heldBills = database.heldOrders || []
   const branchId = user?.branchId || database.business?.branchId || 'default'
   const saleDay = serverSaleDayStatus || getSaleDayStatus(database, { branchId })
+  const backdate = billBackdate(chosenBillDate, saleDay.date)
+  const changeBillDate = (date) => {
+    setChosenBillDate(date)
+    if (date) sessionStorage.setItem('katasys-bill-date', date)
+    else sessionStorage.removeItem('katasys-bill-date')
+  }
   const activePage = currentPage === 'notifications' ? currentPage : can(pagePermissions[currentPage])
     ? currentPage
     : pageOrder.find((page) => can(pagePermissions[page])) || 'new-sale'
 
   useEffect(() => {
-    if (!token || !user || authLoading || currentPage !== 'new-sale' || editingBillId || !serverSaleDayStatus) return
+    if (!token || !user || authLoading || currentPage !== 'new-sale' || editingBillId || backdate || !serverSaleDayStatus) return
     if (!serverSaleDayStatus.openingCompleted && !serverSaleDayStatus.closingCompleted && can('dailyClosing', 'dailyOpeningCreate')) {
       setOpeningRedirectToSale(true)
       setDailyClosingInitialTab('opening')
       setCurrentPage('closing')
     }
-  }, [token, user, authLoading, currentPage, editingBillId, serverSaleDayStatus])
+  }, [token, user, authLoading, currentPage, editingBillId, backdate, serverSaleDayStatus])
 
   const workspaceRequestRef = useRef(0)
   const refreshWorkspaceInBackground = (activeToken = token) => {
@@ -318,6 +327,7 @@ export default function App() {
       // Clear the local session even if audit logging is unavailable.
     }
     sessionStorage.removeItem('katasys-token')
+    changeBillDate('')
     setToken('')
     setUser(null)
     setDatabase(createEmptyDatabase())
@@ -553,7 +563,7 @@ export default function App() {
       : activePage === 'closing' ? <DailyClosing database={database} user={user} branchId={branchId} initialTab={dailyClosingInitialTab} onSave={saveDailyRecord} onDelete={(id) => mutate(`finance/daily-closing/${id}`, { method: 'DELETE' })} onReviewStock={() => navigateTo('stock')} onAddBank={(account) => mutate('finance/banks', { body: account })} onUpdateBank={(id, changes) => mutate(`finance/banks/${id}`, { method: 'PATCH', body: changes })} onSaveBankBalances={(input) => mutate('finance/banks/balances', { body: input })} onRecordBankTransaction={(id, transaction) => mutate(`finance/banks/${id}/transactions`, { body: transaction })} onCreateCheque={(cheque) => mutate('cheques', { body: cheque })} onUpdateChequeStatus={(id, status, details) => mutate(`cheques/${id}/status`, { method: 'PATCH', body: { status, ...details } })} onUpdateChequeDetails={(id, details) => mutate(`cheques/${id}/details`, { method: 'PATCH', body: details })} />
       : activePage === 'reports' ? <Reports bills={savedBills} customers={customers} database={database} token={token} permissions={user.permissions} />
       : activePage === 'settings' ? <Settings backupData={database} products={database.products} settings={database.settings} token={token} currentUserId={user.id} language={language} canManageSettings={user.role === 'admin' || hasModuleView(user.permissions, 'settings')} canEditSettings={user.role === 'admin' || hasModulePermission(user.permissions, 'settings', 'edit')} canManageLanguage={user.role === 'admin'} canViewActivity={can('activityHistory')} canExportActivity={user.role === 'admin' || hasModulePermission(user.permissions, 'activityHistory', 'export')} onSaveLanguage={saveLanguage} onChangePassword={(passwords) => changePassword(token, passwords)} canBackup={user.role === 'admin' || user.permissions?.admin} onSaveSettings={(settings) => mutate('admin/settings', { method: 'PATCH', body: settings })} onImport={(backup) => mutate('admin/backup/restore', { body: { backup } })} />
-      : !editingBillId && !saleDay.canCreateSale ? <SaleAccessGate status={saleDay} onOpenDailyOpening={openDailyOpening} />
+      : !editingBillId && !backdate && !saleDay.canCreateSale ? <SaleAccessGate status={saleDay} onOpenDailyOpening={openDailyOpening} onEnterOldBill={() => changeBillDate(shiftDate(saleDay.date, -1))} />
       : <>
           {!editingBillId && <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 8px 0', overflowX: 'auto', background: 'var(--bg-secondary, #f5f5f5)' }}>
             {saleTabs.map(tab => (
@@ -564,7 +574,7 @@ export default function App() {
             ))}
             <div onClick={addSaleTab} style={{ padding: '6px 10px', cursor: 'pointer', fontSize: 16, opacity: 0.5 }}>+</div>
           </div>}
-          <NewSale key={editingBillId || activeTabId} businessDate={saleDay.date} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} draftKey={editingBillId ? null : activeTabId} onDraftChange={handleDraftChange} />
+          <NewSale key={editingBillId || activeTabId} businessDate={saleDay.date} backdate={editingBillId ? '' : backdate} backdateClosed={Boolean(backdate) && getSaleDayStatus(database, { date: backdate, branchId }).closingCompleted} onBackdateChange={changeBillDate} customers={customers} suppliers={suppliers} products={database.products} bills={savedBills} returns={database.returns} selectedCustomerId={selectedCustomerId} onCustomerChange={setSelectedCustomerId} onNewCustomer={can('customers') ? () => { setCustomerReturnPage('new-sale'); setCurrentPage('new-customer') } : undefined} canSeeCost={can('reports', 'financialView')} onSaveBill={saveBill} onHoldBill={(order) => mutate('orders', { body: order })} initialDraft={resumeDraft} editingBillId={editingBillId} onDraftLoaded={() => setResumeDraft(null)} draftKey={editingBillId ? null : activeTabId} onDraftChange={handleDraftChange} />
         </>}
     </Suspense>
     </ErrorBoundary>

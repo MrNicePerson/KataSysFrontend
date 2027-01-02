@@ -721,6 +721,12 @@ const additionalUrduMessages = {
   'Friday': 'جمعہ',
   'Saturday': 'ہفتہ',
   'Sunday': 'اتوار',
+  'Bill date': 'بل کی تاریخ',
+  'Old bill date': 'پرانے بل کی تاریخ',
+  'Every bill you save now goes on this date, until you go back to today.': 'اب محفوظ ہونے والا ہر بل اسی تاریخ پر جائے گا، جب تک آپ آج پر واپس نہ جائیں۔',
+  'Daily Closing is already saved for this date. Cash on these bills will change its expected cash, so correct that closing afterwards.': 'اس تاریخ کی روزانہ بندش محفوظ ہو چکی ہے۔ ان بلوں کا نقد اس دن کے متوقع نقد کو بدل دے گا، اس لیے بعد میں وہ بندش درست کریں۔',
+  'Back to today': 'آج پر واپس جائیں',
+  'Enter an old bill': 'پرانا بل درج کریں',
 }
 
 const translatedAttributes = ['placeholder', 'title', 'aria-label']

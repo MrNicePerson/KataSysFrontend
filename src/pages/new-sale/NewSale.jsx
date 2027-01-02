@@ -9,6 +9,7 @@ import Payment from '../../components/Payment/Payment.jsx'
 import { calculatePaymentSummary } from '../../data/paymentCalculations.js'
 import { prepareSaleDraft } from '../../data/saleDraft.js'
 import { sellableProducts } from '../../data/sellableStock.js'
+import { BillDateInput, OldBillNotice } from '../../components/BillDateBar.jsx'
 
 const paymentMethodForDraft = (draft) => {
   const values = ['cash', 'bank', 'cheque'].filter((method) => Number(draft?.payments?.[method === 'bank' ? 'bankTransfer' : method] ?? draft?.payments?.[method] ?? 0) > 0)
@@ -21,7 +22,7 @@ const loadSavedDraft = (draftKey) => {
   try { return JSON.parse(localStorage.getItem(`katasys-draft-${draftKey}`)) } catch { return null }
 }
 
-export default function NewSale({ customers, suppliers = [], products = [], bills = [], returns = [], selectedCustomerId, onCustomerChange, onNewCustomer, onSaveBill, onHoldBill, initialDraft, onDraftLoaded, businessDate, editingBillId, canSeeCost = false, draftKey, onDraftChange }) {
+export default function NewSale({ customers, suppliers = [], products = [], bills = [], returns = [], selectedCustomerId, onCustomerChange, onNewCustomer, onSaveBill, onHoldBill, initialDraft, onDraftLoaded, businessDate, editingBillId, canSeeCost = false, draftKey, onDraftChange, backdate = '', backdateClosed = false, onBackdateChange }) {
   const draft = initialDraft || loadSavedDraft(draftKey)
   const [items, setItems] = useState(() => prepareSaleDraft(draft).items)
   const [discount, setDiscount] = useState(() => String(draft?.discount ?? ''))
@@ -425,7 +426,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       const selectedCustomer = customers.find((customer) => customer.id === selectedCustomerId)
       const promises = validatePaymentPromises(paymentPromises, { customerId: selectedCustomerId, customers, due: paymentSummary.uncoveredBalance })
       const chequeRows = paymentSummary.cheque > 0 ? activeCheques.map(({ number, bank, amount, issued, expectedClearanceDate }) => ({ number: number.trim(), bank: bank.trim(), amount: Number(amount), issued, expectedClearanceDate: expectedClearanceDate || '' })) : []
-      const signature = JSON.stringify({ bill, paymentPromises: promises, refundType, payments, cheques: chequeRows, bankDetails, customerId: selectedCustomerId })
+      const signature = JSON.stringify({ bill, backdate, paymentPromises: promises, refundType, payments, cheques: chequeRows, bankDetails, customerId: selectedCustomerId })
       if (idempotencyRef.current?.signature !== signature) {
         idempotencyRef.current = {
           signature,
@@ -435,7 +436,7 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
       const isWalkIn = selectedCustomerId === 'walk-in' || (!selectedCustomer && !selectedCustomerId)
       const savedCustomerName = selectedCustomer?.name || customerName.trim() || 'Walk-in customer'
       const walkInCustomerDetails = isWalkIn ? { name: savedCustomerName, phone: phone.trim(), address: address.trim() } : null
-      const saved = await onSaveBill({ ...bill, paymentPromises: promises, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), customerId: isWalkIn ? null : selectedCustomerId, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: phone, customerAddress: address })
+      const saved = await onSaveBill({ ...bill, ...(backdate ? { backdate } : {}), paymentPromises: promises, refundType, idempotencyKey: idempotencyRef.current.key, payments: { ...paymentSummary, bankTransfer: paymentSummary.bank, chequeDetails, cheques: chequeRows, bankDetails }, bankDetails, cheque: chequeRows[0] ? { ...chequeRows[0], chequeNumber: chequeRows[0].number, bankName: chequeRows[0].bank, chequeDate: chequeRows[0].issued, dueDate: chequeRows[0].expectedClearanceDate } : chequeDetails, cheques: chequeRows, due: paymentSummary.uncoveredBalance, paymentDue: chequeDetails.dueDate, previousBalance: Number(selectedCustomer?.balance ?? selectedCustomer?.openingBalance ?? 0), customerId: isWalkIn ? null : selectedCustomerId, customer: savedCustomerName, customerDetails: walkInCustomerDetails, walkInCustomerDetails, paidInvoiceNumber, padInvoiceNumber: paidInvoiceNumber, customerPhone: phone, customerAddress: address })
       if (!saved) return
       clearSale()
     } catch (error) {
@@ -484,10 +485,11 @@ export default function NewSale({ customers, suppliers = [], products = [], bill
             Search <span className="text-[#9aa19b]">→</span> Enter <span className="text-[#9aa19b]">→</span> quantity <span className="text-[#9aa19b]">→</span> Enter <span className="text-[#9aa19b]">→</span> price <span className="text-[#9aa19b]">→</span> Enter
           </p>
         </div>
-        <div className="px-3.5 py-1.5 rounded-full border border-[#e2e6df] bg-white text-[#52645c] text-xs sm:text-sm font-medium shadow-xs select-none">
+        {editingBillId || !businessDate ? <div className="px-3.5 py-1.5 rounded-full border border-[#e2e6df] bg-white text-[#52645c] text-xs sm:text-sm font-medium shadow-xs select-none">
           Draft · {businessDate}
-        </div>
+        </div> : <BillDateInput today={businessDate} backdate={backdate} onChange={onBackdateChange} />}
       </div>
+      {!editingBillId && backdate && <OldBillNotice backdate={backdate} dayClosed={backdateClosed} onReset={() => onBackdateChange('')} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_420px] 2xl:grid-cols-[1fr_460px] gap-6 lg:gap-8 items-start">
         <div className="space-y-6">
